@@ -1,8 +1,8 @@
 /**
  * Static model definitions and upstream routing catalogs for pi-freeflow
  *
- * Defines the 32 verified free models (live-verified 2026-11-22):
- * - 11 OpenCode Zen models (all Chat Completions / Responses)
+ * Defines the 30 verified free models (live-verified 2026-11-27):
+ * - 9 OpenCode Zen models (all Chat Completions / Responses)
  * - 12 KiloCode Keyless Gateway models (OpenRouter format)
  * - 1 Cline direct-only model (per-user pool; cline/nemotron-3.5-super-vl)
  * - 8 OVHcloud AI Endpoints models (keyless, direct-only)
@@ -255,25 +255,6 @@ export const OPENCODE_MODELS: ModelDef[] = [
   },
  },
  {
-  // Added 2026-11-16: Meituan LongCat 2.5 Free on OpenCode Zen (/inference/v1/models: longcat-2.5-free).
-  // 1,048,576 context (published twin vs 1M rounded), 262,144 max output, vision, reasoning_content.
-  id: "longcat-2.5-free",
-  name: "LongCat 2.5 [OpenCode]",
-  reasoning: true,
-  contextWindow: 1_048_576,
-  maxTokens: 262_144,
-  input: ["text", "image"],
-  thinkingLevelMap: {
-   off: null,
-   minimal: "minimal",
-   low: "low",
-   medium: "medium",
-   high: "high",
-   xhigh: "xhigh",
-   max: null,
-  },
- },
- {
   // Added 2026-11-16: Tencent Hy4 Flash Free on OpenCode Zen (/inference/v1/models: hy4-flash-free).
   // 1,048,576 context, 65,536 max output, vision, effort ["none", "high"].
   id: "hy4-flash-free",
@@ -290,25 +271,6 @@ export const OPENCODE_MODELS: ModelDef[] = [
    high: "high",
    xhigh: null,
    max: null,
-  },
- },
- {
-  // Added 2026-11-22: Tidepool Alpha Free on OpenCode Zen (/inference/openai/v1/models: tidepool-alpha-free, released 2026-11-18).
-  // 1,048,576 context, 131,072 max output, text-only, reasoning_content, effort minimal..max.
-  id: "tidepool-alpha-free",
-  name: "Tidepool Alpha [OpenCode]",
-  reasoning: true,
-  contextWindow: 1_048_576,
-  maxTokens: 131_072,
-  input: ["text"],
-  thinkingLevelMap: {
-   off: null,
-   minimal: "minimal",
-   low: "low",
-   medium: "medium",
-   high: "high",
-   xhigh: "xhigh",
-   max: "max",
   },
  },
 ];
@@ -705,9 +667,7 @@ export const MODEL_ALIASES: Record<string, string> = {
  "beam": "beam-free",
  "deepseek-v4.1-flash": "deepseek-v4.1-flash-free",
  "flint": "flint-40b-free",
- "longcat": "longcat-2.5-free",
  "hy4-flash": "hy4-flash-free",
- "tidepool": "tidepool-alpha-free",
  "iceman": "iceman-free",
  "nemotron-3.5-super-vl-kilo": "nvidia/nemotron-3.5-super-vl:free",
  "kilo-auto": "kilo-auto/free",
@@ -763,7 +723,7 @@ export const OVH_MODEL_IDS = new Set<string>([
   .map(([alias]) => alias),
 ]);
 /**
- * Combined list of all 32 static free models (canonical)
+ * Combined list of all 30 static free models (canonical)
  */
 export const ALL_MODELS: ModelDef[] = [...OPENCODE_MODELS, ...KILO_MODELS, ...CLINE_MODELS, ...OVH_MODELS];
 

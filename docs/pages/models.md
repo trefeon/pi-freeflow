@@ -1,6 +1,6 @@
 # Model Catalog & Upstream Routing
 
-pi-freeflow provides a **32-model bundled, verified baseline** across four upstream providers: **OpenCode Zen**, **KiloCode Gateway**, **Cline**, and **OVHcloud AI Endpoints**. Compatible free Kilo models can increase the live picker count without a package update.
+pi-freeflow provides a **30-model bundled, verified baseline** across four upstream providers: **OpenCode Zen**, **KiloCode Gateway**, **Cline**, and **OVHcloud AI Endpoints**. Compatible free Kilo models can increase the live picker count without a package update.
 
 ## Upstream Protocol Distinction
 
@@ -11,7 +11,7 @@ pi-freeflow provides a **32-model bundled, verified baseline** across four upstr
 
 ### OpenCode Zen — Chat Completions (`/v1/chat/completions`)
 - **Endpoint**: `https://opencode.ai/inference/v1/chat/completions`
-- **Models**: 11 models (DeepSeek V4.1 Flash, Beam, Flint, MiMo, Nemotron, LongCat 2.5, Hy4 Flash, Iceman, Tidepool Alpha, Big Pickle, etc.)
+- **Models**: 9 models (DeepSeek V4.1 Flash, Beam, Flint, MiMo, Nemotron, Hy4 Flash, Iceman, Big Pickle, etc.)
 - **Config**: `api: "openai-completions"`, supports reasoning effort
 
 ### OpenCode Zen — Messages API (`/v1/messages`)
@@ -37,9 +37,9 @@ pi-freeflow provides a **32-model bundled, verified baseline** across four upstr
 - **Routing**: direct or through the relay pool (`https://oai.endpoints.kepler.ai.cloud.ovh.net` allowlisted)
 - **Config**: `api: "openai-completions"`. Chat is the only upstream shape: OVH's responses endpoint rejects every array `input` with `422 input: data did not match any variant of untagged enum ResponseInput` and accepts only a bare string, so a responses-path request is translated to chat upstream and the answer mapped back — the same shape mapping the Cline lane uses.
 
-## Bundled 32 Model Specifications
+## Bundled 30 Model Specifications
 
-### OpenCode Zen (11 models)
+### OpenCode Zen (9 models)
 | Model ID | Context | Max Output | Thinking | Vision |
 | :--- | ---: | ---: | :--- | :--- |
 | `mimo-v2.6-flash-free` | 1,048,576 | 131,072 | minimal..xhigh | ❌ |
@@ -50,9 +50,7 @@ pi-freeflow provides a **32-model bundled, verified baseline** across four upstr
 | `deepseek-v4.1-flash-free` | 1,048,576 | 393,216 | low, high, max | ✅ |
 | `flint-40b-free` | 262,144 | 65,536 | low..max | ❌ |
 | `iceman-free` | 262,144 | 131,072 | low, high, max | ❌ |
-| `longcat-2.5-free` | 1,048,576 | 262,144 | minimal..xhigh | ✅ |
 | `hy4-flash-free` | 1,048,576 | 65,536 | high | ✅ |
-| `tidepool-alpha-free` | 1,048,576 | 131,072 | minimal..max | ❌ |
 
 ### KiloCode Gateway (12-model bundled baseline)
 

@@ -74,9 +74,7 @@ test("1M context window models are properly configured", () => {
 		"nvidia/nemotron-3-ultra-550b-a55b:free",
 		"nvidia/nemotron-3.5-lightning:free",
 		"nvidia/nemotron-3.5-super-vl:free",
-		"longcat-2.5-free",
 		"hy4-flash-free",
-		"tidepool-alpha-free",
 		"baidu/ernie-5.5-flash-preview:free",
 		"particle-ai/particle-1:free",
 	];
@@ -195,11 +193,11 @@ test("model aliases resolve correctly to canonical IDs", () => {
  assert.equal(resolveCanonicalModelId("crouton"), "crouton");
  assert.equal(getModelDef("crouton"), undefined);
  assert.equal(MODEL_MAP.has("crouton"), false);
- assert.equal(resolveCanonicalModelId("longcat"), "longcat-2.5-free");
+ assert.equal(resolveCanonicalModelId("longcat"), "longcat");
  assert.equal(resolveCanonicalModelId("hy4-flash"), "hy4-flash-free");
  assert.equal(resolveCanonicalModelId("iceman"), "iceman-free");
  assert.equal(resolveCanonicalModelId("inkling-2-small"), "inkling-2-small");
- assert.equal(resolveCanonicalModelId("tidepool"), "tidepool-alpha-free");
+ assert.equal(resolveCanonicalModelId("tidepool"), "tidepool");
  assert.equal(resolveCanonicalModelId("lfm-3"), "liquid/lfm-3-1.7b:free");
  // removed :free duplicate aliases must not be needed (canonical passthrough)
 
@@ -332,9 +330,7 @@ test("catalog spec lock: published/served ctx/max/reasoning per model", () => {
   // also accepted, so acceptance is not a cap).
   "flint-40b-free": { ctx: 262_144, max: 65_536, reasoning: true },
   "iceman-free": { ctx: 262_144, max: 131_072, reasoning: true },
-  "longcat-2.5-free": { ctx: 1_048_576, max: 262_144, reasoning: true },
   "hy4-flash-free": { ctx: 1_048_576, max: 65_536, reasoning: true },
-  "tidepool-alpha-free": { ctx: 1_048_576, max: 131_072, reasoning: true },
   // KiloCode Gateway
   "dots-studio/dots-3-note-preview:free": { ctx: 393_216, max: 262_144, reasoning: true },
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": { ctx: 262_144, max: 65_536, reasoning: true },
@@ -664,24 +660,7 @@ test("crouton-alpha-free is retired and cannot re-enter the catalog (2026-11-10)
 	assert.equal(MODEL_MAP.has("crouton"), false, "removed crouton alias must not resolve");
 });
 
-test("2026-11-16 Zen additions: longcat-2.5-free and hy4-flash-free lock twin specs and effort ladders", () => {
-	const longcat = getModelDef("longcat-2.5-free");
-	assert.ok(longcat, "longcat-2.5-free must be registered");
-	assert.equal(longcat!.reasoning, true);
-	assert.equal(longcat!.requiresReasoningContentOnAssistantMessages, undefined);
-	assert.equal(longcat!.contextWindow, 1_048_576);
-	assert.equal(longcat!.maxTokens, 262_144);
-	assert.deepEqual(longcat!.input, ["text", "image"]);
-	assert.deepEqual(longcat!.thinkingLevelMap, {
-		off: null,
-		minimal: "minimal",
-		low: "low",
-		medium: "medium",
-		high: "high",
-		xhigh: "xhigh",
-		max: null,
-	});
-
+test("2026-11-16 Zen addition: hy4-flash-free locks twin spec and effort ladder", () => {
 	const hy4 = getModelDef("hy4-flash-free");
 	assert.ok(hy4, "hy4-flash-free must be registered");
 	assert.equal(hy4!.reasoning, true);
@@ -699,7 +678,7 @@ test("2026-11-16 Zen additions: longcat-2.5-free and hy4-flash-free lock twin sp
 	});
 });
 
-test("2026-11-22 Zen sync: retire glm-5.3-flash-free & inkling-2-small-free, add tidepool-alpha-free", () => {
+test("2026-11-22 Zen sync: retire glm-5.3-flash-free & inkling-2-small-free", () => {
 	for (const retired of ["glm-5.3-flash-free", "inkling-2-small-free"]) {
 		assert.equal(MODEL_MAP.get(retired), undefined, `${retired} must not be in MODEL_MAP`);
 		assert.equal(ALL_MODELS.some((m) => m.id === retired), false, `${retired} must not be in ALL_MODELS`);
@@ -707,22 +686,19 @@ test("2026-11-22 Zen sync: retire glm-5.3-flash-free & inkling-2-small-free, add
 	}
 	assert.equal(MODEL_MAP.has("glm-5.3-flash"), false, "retired alias glm-5.3-flash must not resolve");
 	assert.equal(MODEL_MAP.has("inkling-2-small"), false, "retired alias inkling-2-small must not resolve");
+});
 
-	const tidepool = getModelDef("tidepool-alpha-free");
-	assert.ok(tidepool, "tidepool-alpha-free must be registered");
-	assert.equal(resolveCanonicalModelId("tidepool"), "tidepool-alpha-free");
-	assert.equal(getModelUpstream("tidepool-alpha-free"), "opencode");
-	assert.equal(tidepool!.reasoning, true);
-	assert.equal(tidepool!.contextWindow, 1_048_576);
-	assert.equal(tidepool!.maxTokens, 131_072);
-	assert.deepEqual(tidepool!.input, ["text"]);
-	assert.deepEqual(tidepool!.thinkingLevelMap, {
-		off: null,
-		minimal: "minimal",
-		low: "low",
-		medium: "medium",
-		high: "high",
-		xhigh: "xhigh",
-		max: "max",
-	});
+test("2026-11-27 Zen sync: retire longcat-2.5-free and tidepool-alpha-free (issue #141)", () => {
+	// Both ids are absent from every live Zen listing and answer a model-level
+	// rejection, so they leave the catalog and stay dead-listed against caches.
+	for (const retired of ["longcat-2.5-free", "tidepool-alpha-free"]) {
+		assert.equal(MODEL_MAP.get(retired), undefined, `${retired} must not be in MODEL_MAP`);
+		assert.equal(ALL_MODELS.some((m) => m.id === retired), false, `${retired} must not be in ALL_MODELS`);
+		assert.ok(DEAD_MODEL_IDS.has(retired), `${retired} must be dead-listed so caches cannot revive it`);
+	}
+	// A short alias must never route to a retired id: it falls through verbatim.
+	assert.equal(resolveCanonicalModelId("longcat"), "longcat");
+	assert.equal(resolveCanonicalModelId("tidepool"), "tidepool");
+	assert.equal(MODEL_MAP.has("longcat"), false);
+	assert.equal(MODEL_MAP.has("tidepool"), false);
 });

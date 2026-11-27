@@ -231,6 +231,14 @@ export const DEAD_MODEL_IDS = new Set<string>([
  // inkling-2-small-free: deprecated upstream on OpenCode Zen (2026-11-22, issue #138) —
  // removed from live /inference/v1/models and answers HTTP 410 ModelDeprecated.
  "inkling-2-small-free",
+ // longcat-2.5-free: deprecated upstream on OpenCode Zen (2026-11-27, issue #141) —
+ // answers HTTP 410 "Model longcat-2.5-free has been deprecated" and is absent from
+ // all three live listings (/inference/v1/models, /inference/openai/v1/models, /zen/v1/models).
+ "longcat-2.5-free",
+ // tidepool-alpha-free: retired upstream on OpenCode Zen (2026-11-27, issue #141) —
+ // answers HTTP 400 "Upstream request failed: Model is unavailable" and is absent from
+ // every live listing; the same removal-plus-unavailable signature as step-5-preview-free.
+ "tidepool-alpha-free",
 ]);
 /**
  * Free-tier allowlist for Zen network rows and legacy cache entries. Kilo live
