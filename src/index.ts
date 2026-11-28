@@ -20,6 +20,7 @@ import { createCommandSpec, stopLogsFollow, updateStatusBar } from "./commands.t
 import { HOST, ONBOARDED_FLAG_FILE, PORT } from "./config.ts";
 import { logInfo, logWarn } from "./logger.ts";
 import { ALL_MODELS, MODEL_MAP, getModelUpstream, resolveCanonicalModelId } from "./models.ts";
+import { isRetiredModelId } from "./retired-models.ts";
 import { ensureToken } from "./token.ts";
 import { checkForUpdateInBackground } from "./update-checker.ts";
 import {
@@ -205,11 +206,15 @@ export default async function(pi: ExtensionAPI): Promise<void> {
   logWarn("daemon ensure failed — using configured port", { error: String(e) });
   actualPort = getClientPort();
  }
- // Register static models immediately on boot so Pi/OMP picker is populated with zero latency!
- const registeredCatalog: RegisteredModel[] = ALL_MODELS.map((m) => ({
-  ...m,
-  source: getModelUpstream(m.id),
- }));
+ // Register static models immediately on boot so Pi/OMP picker is populated
+ // with zero latency. Runtime-retired ids are dropped here too, so a restart
+ // never resurrects a model that already answered a model-level death verdict.
+ const registeredCatalog: RegisteredModel[] = ALL_MODELS
+  .filter((m) => !isRetiredModelId(m.id))
+  .map((m) => ({
+   ...m,
+   source: getModelUpstream(m.id),
+  }));
  setAliveCatalog(registeredCatalog);
  const registerCatalog = (models: RegisteredModel[]): void => {
 
@@ -292,6 +297,14 @@ export default async function(pi: ExtensionAPI): Promise<void> {
  pi.on?.("session_start", async (_event, ctx: ExtensionContext) => {
   retainClient(clientHolder);
   await ensureDaemon(ctx.ui);
+  // The shared daemon may have auto-retired a model while this host was idle.
+  // Re-register only when the retired registry actually changes the picker.
+  const liveCatalog = getAliveCatalog();
+  const activeCatalog = liveCatalog.filter((m) => !isRetiredModelId(m.id));
+  if (activeCatalog.length !== liveCatalog.length) {
+   setAliveCatalog(activeCatalog);
+   registerCatalog(activeCatalog);
+  }
   const freshRelayState = resolveRelayState();
   setStatusUi(ctx.ui);
   try { bindWidgetClick(ctx.ui); } catch { }

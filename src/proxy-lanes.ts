@@ -20,7 +20,7 @@ import {
  ovhUpstreamModelId,
  resolveCanonicalModelId,
 } from "./models.ts";
-import { getActiveModelUpstream, resolveActiveModelId } from "./catalog.ts";
+import { getActiveModelUpstream, resolveActiveModelId, retireDeadCatalogModel } from "./catalog.ts";
 import { ClineAuthError, refreshClineToken, toApiKey } from "./cline-device-auth.ts";
 import {
  clineUpstreamModelId,
@@ -430,6 +430,7 @@ export async function handleClineRequest(opts: HandleClineRequestOptions): Promi
    }
    return;
   }
+  retireDeadCatalogModel(upstreamRes.status, model, raw);
   const data = mapClineError(upstreamRes.status, raw, limitHint);
   if (!res.headersSent) {
    res.writeHead(upstreamRes.status, { "content-type": upstreamRes.headers.get("content-type") || "application/json" });
@@ -788,6 +789,7 @@ export async function handleOvhRequest(opts: HandleOvhRequestOptions): Promise<v
    }
    return;
   }
+  if (servedRelay === null) retireDeadCatalogModel(upstreamRes.status, requestedModel, raw);
   if (!res.headersSent) {
    res.writeHead(upstreamRes.status, { "content-type": upstreamRes.headers.get("content-type") || "application/json" });
    res.end(raw);
@@ -1018,6 +1020,9 @@ export async function handleKiloRequest(opts: HandleKiloRequestOptions): Promise
   );
  } else {
   const rawUpstreamText = await response.text();
+  if (!response.ok && servedRelay === null) {
+   retireDeadCatalogModel(response.status, parsedBody.model, rawUpstreamText);
+  }
   let rawText = rawUpstreamText;
   if (response.ok && kiloArgSchemas.size > 0) {
    rawText = convertSseToJson(rawText, pathname, true, undefined, undefined, undefined, kiloArgSchemas);

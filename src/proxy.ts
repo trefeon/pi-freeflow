@@ -20,6 +20,7 @@ import {
  getActiveModelUpstream,
  getAliveCatalog,
  resolveActiveModelId,
+ retireDeadCatalogModel,
  syncAliveCatalogFromCache,
 } from "./catalog.ts";
 import {
@@ -1125,6 +1126,11 @@ export function startProxy(
           audit?.attemptFailure({ attempt: 0, status: response.status, reason: "final-upstream-status" });
          }
          const rawUpstreamText = await response.text();
+         // Only an authentic direct answer retires a model: a relay-served
+         // failure may be the relay's own route error, not upstream's verdict.
+         if (!response.ok && servedIssuer === null) {
+          retireDeadCatalogModel(response.status, parsedBody?.model, rawUpstreamText);
+         }
          let rawText = rawUpstreamText;
          let ct =
           response.headers.get("content-type") ||
@@ -1403,6 +1409,7 @@ export function startProxy(
        );
       } else if (upstreamRes.body) {
        const rawUpstreamText = await upstreamRes.text();
+       if (!upstreamRes.ok) retireDeadCatalogModel(upstreamRes.status, parsedBody?.model, rawUpstreamText);
        let rawText = rawUpstreamText;
        if (upstreamRes.ok && (outHeaders["content-type"]?.includes("text/event-stream") || looksLikeSse(rawText))) {
         rawText = convertSseToJson(rawText, target.pathname, callerHadTools, callerCaseRestore, callerFindGlob, callerInjected, callerArgSchemas);

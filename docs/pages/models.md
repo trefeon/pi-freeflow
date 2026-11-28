@@ -98,6 +98,17 @@ Anonymous access: no account, no key, no login step. When the relay pool is arme
 
 \* MiMo collapses `minimal→low` and `xhigh→high` upstream — 5 labels, 3 effective effort values (low/medium/high).
 
+## Automatic retirement & revival
+
+The catalog maintains itself between package releases:
+
+- **New free models** enter at runtime. Zen's authoritative listing and Kilo's gateway listing are refreshed every 24 hours and on `/freeflow refresh`; a new free Zen id (or a Kilo row that is explicitly free, zero-priced, text-output, tool-capable, and has positive limits) is registered without a code change.
+- **Dead models leave at runtime.** When upstream answers a model-level death verdict — 410 deprecated, 401 not supported, 404 model not found, or 400 "Model is unavailable" — the id is retired in `~/.pi/agent/pi-freeflow-retired-models.json` and dropped from the picker and `/v1/models`. The verdict is persisted, so a restart cannot resurrect it.
+- **Availability faults never retire anything.** 402, 403, 408, 429, 5xx, timeouts, and the shared "Endpoint is unavailable" answer are observations about the network, not the model.
+- **Revival is automatic.** A retired id that appears again in a live Zen or Kilo listing is revived on the next refresh. Deleting its entry from `pi-freeflow-retired-models.json` revives it immediately.
+
+The reviewed static baseline in `src/models.ts` and the dated static dead-list in `src/catalog.ts` remain as the offline fallback; runtime retirement is additive and does not require a release.
+
 ## Sources of Truth & Twin-Model Reconciliation
 
 pi-freeflow configures models using a rigorous multi-source validation pipeline rather than copying unverified claims:
@@ -123,7 +134,7 @@ When a model is available under multiple twin names (e.g. `deepseek-v4.1-flash-f
 
 | Upstream | Models | Host | Wire Protocol | Auth |
 | :--- | :---: | :--- | :--- | :--- |
-| **OpenCode Zen** | 11 | `opencode.ai/inference` | `/inference/v1` (Chat; the Responses lane is wired for future ids) | `Bearer public` |
+| **OpenCode Zen** | 9 | `opencode.ai/inference` | `/inference/v1` (Chat; the Responses lane is wired for future ids) | `Bearer public` |
 | **KiloCode Gateway** | 12 baseline + discovered | `api.kilo.ai` | `/api/gateway/chat/completions` | Keyless |
 | **Cline** | 1 | `api.cline.bot` | `/api/v1/chat/completions` | Per-user login (`/freeflow cline login`) |
 | **OVHcloud AI Endpoints** | 8 | `oai.endpoints.kepler.ai.cloud.ovh.net` | `/v1/chat/completions` (responses path translated) | Keyless, anonymous |

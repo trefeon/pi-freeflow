@@ -17,13 +17,20 @@ import {
  OPENCODE_API_URL,
  opencodeHeaders,
 } from "./config.ts";
-import { logDebug, logWarn } from "./logger.ts";
+import { logDebug, logInfo, logWarn } from "./logger.ts";
 import {
  ALL_MODELS,
  MODEL_MAP,
  getModelUpstream,
  resolveCanonicalModelId,
 } from "./models.ts";
+import {
+ classifyModelDeath,
+ getRetiredModelIds,
+ isRetiredModelId,
+ retireModel,
+ reviveModel,
+} from "./retired-models.ts";
 import type {
  CatalogCacheData,
  CatalogRefreshStatus,
@@ -241,18 +248,28 @@ export const DEAD_MODEL_IDS = new Set<string>([
  "tidepool-alpha-free",
 ]);
 /**
+ * True when a model id must never enter the catalog: the reviewed static
+ * dead-list or a runtime auto-retirement recorded from a live death verdict.
+ */
+export function isDeadModelId(id: string): boolean {
+ return DEAD_MODEL_IDS.has(id) || isRetiredModelId(id);
+}
+
+/**
  * Free-tier allowlist for Zen network rows and legacy cache entries. Kilo live
  * admission deliberately does not use this suffix heuristic; parseKiloCatalogResponse
  * validates the authoritative pricing and capability metadata instead.
  */
 export function isFreeCatalogId(id: string): boolean {
  if (typeof id !== "string" || id.length === 0) return false;
- if (DEAD_MODEL_IDS.has(id)) return false;
+ if (isDeadModelId(id)) return false;
  return id.includes("-free") || id.includes(":free") || id.includes("/free") || MODEL_MAP.has(id);
 }
 
 function staticCatalog(): RegisteredModel[] {
- return ALL_MODELS.map((m) => ({ ...m, source: getModelUpstream(m.id) }));
+ return ALL_MODELS
+  .filter((m) => !isDeadModelId(m.id))
+  .map((m) => ({ ...m, source: getModelUpstream(m.id) }));
 }
 
 function isUsableRegisteredModel(model: unknown): model is RegisteredModel {
@@ -287,7 +304,7 @@ function sanitizeSourceSnapshot(
  const out: RegisteredModel[] = [];
  const seen = new Set<string>();
  for (const model of models) {
-  if (!isUsableRegisteredModel(model) || DEAD_MODEL_IDS.has(model.id) || seen.has(model.id)) continue;
+  if (!isUsableRegisteredModel(model) || isDeadModelId(model.id) || seen.has(model.id)) continue;
   if (resolveCanonicalModelId(model.id) !== model.id) continue;
   const known = MODEL_MAP.get(model.id);
   if (known) {
@@ -321,7 +338,7 @@ function mergeSourceSnapshots(
  for (const model of [...opencode, ...kilo]) {
   if (!knownIds.has(model.id) && !collisions.has(model.id)) byId.set(model.id, model);
  }
- return [...byId.values()].filter((m) => !DEAD_MODEL_IDS.has(m.id));
+ return [...byId.values()].filter((m) => !isDeadModelId(m.id));
 }
 
 /**
@@ -351,6 +368,74 @@ export function getAliveCatalog(): RegisteredModel[] {
 export function setAliveCatalog(catalog: RegisteredModel[]): void {
  aliveCatalog = catalog;
  activeSourceById = new Map(catalog.map((m) => [m.id, m.source]));
+}
+
+/**
+ * Retire one catalog model after a model-level death verdict and drop it from
+ * the active catalog. Only ids this install actually serves can be retired, so
+ * a caller-supplied typo can never poison the registry. The registry is
+ * persistent, so a restart cannot revive the entry before upstream lists it
+ * again.
+ */
+export function retireCatalogModel(
+ id: string,
+ evidence: { status: number; reason: string; source?: Upstream },
+): boolean {
+ const clean = typeof id === "string" ? id.trim() : "";
+ if (!clean) return false;
+ if (!aliveCatalog.some((m) => m.id === clean)) return false;
+ const added = retireModel({
+  id: clean,
+  source: evidence.source ?? getActiveModelUpstream(clean),
+  status: evidence.status,
+  reason: evidence.reason,
+ });
+ if (!added) return false;
+ setAliveCatalog(aliveCatalog.filter((m) => m.id !== clean));
+ logWarn(`Auto-retired ${clean}: upstream ${evidence.status}${evidence.reason ? ` — ${evidence.reason}` : ""}`);
+ return true;
+}
+
+/**
+ * Traffic-path hook: classify one finished upstream failure and retire the
+ * model when (and only when) it is a model-level death verdict. Availability
+ * faults (402/403/408/429/5xx, timeouts, "Endpoint is unavailable") return
+ * false and change nothing.
+ */
+export function retireDeadCatalogModel(
+ status: number,
+ modelId: unknown,
+ bodyText: unknown,
+): boolean {
+ if (typeof modelId !== "string") return false;
+ const verdict = classifyModelDeath(status, bodyText);
+ if (!verdict.dead) return false;
+ // A 410 is unambiguous on its own. Every other status must name the model
+ // somewhere in the body: a relay's own generic 404 ("not found") must never
+ // retire a healthy catalog entry.
+ if (status !== 410 && !/model/i.test(verdict.reason ?? "")) return false;
+ return retireCatalogModel(modelId, { status, reason: verdict.reason ?? "" });
+}
+
+/**
+ * Revive any runtime-retired id that upstream lists again. Listing presence is
+ * positive evidence of revival; absence is never evidence of death (a model
+ * can be absent from the listing and still serve), which is why retirement
+ * only ever comes from a live model-level verdict.
+ */
+function reviveListedModels(body: unknown): void {
+ const retired = getRetiredModelIds();
+ if (retired.length === 0) return;
+ const retiredSet = new Set(retired);
+ for (const row of rawCatalogList(body)) {
+  if (row === null || typeof row !== "object" || Array.isArray(row)) continue;
+  const id = (row as Record<string, unknown>).id;
+  if (typeof id !== "string") continue;
+  const clean = id.trim();
+  if (clean && retiredSet.has(clean) && reviveModel(clean)) {
+   logInfo(`Catalog revived ${clean}: upstream lists it again`);
+  }
+ }
 }
 
 /**
@@ -604,7 +689,7 @@ export function parseKiloCatalogResponse(body: unknown): RegisteredModel[] {
   const row = item as Record<string, unknown>;
   const id = typeof row.id === "string" ? row.id.trim() : "";
   const name = typeof row.name === "string" ? row.name.trim() : "";
-  if (!id || !name || DEAD_MODEL_IDS.has(id) || row.isFree !== true) continue;
+  if (!id || !name || isDeadModelId(id) || row.isFree !== true) continue;
   const pricing = row.pricing !== null && typeof row.pricing === "object" && !Array.isArray(row.pricing)
    ? row.pricing as Record<string, unknown>
    : null;
@@ -745,7 +830,7 @@ function normalizeCatalogCache(raw: unknown): LoadedCatalogCache | null {
   const zenRows: RegisteredModel[] = [];
   const kiloRows: RegisteredModel[] = [];
   for (const model of cache.models) {
-   if (!isUsableRegisteredModel(model) || DEAD_MODEL_IDS.has(model.id)) continue;
+   if (!isUsableRegisteredModel(model) || isDeadModelId(model.id)) continue;
    const knownSource = MODEL_MAP.has(model.id) ? getModelUpstream(model.id) : undefined;
    const claims = new Set<DynamicCatalogSource>();
    if (model.source === "opencode" || model.source === "kilo") claims.add(model.source);
@@ -1024,6 +1109,7 @@ async function refreshSource(
    };
   }
   const body: unknown = await response.json();
+  reviveListedModels(body);
   const models = source === "opencode" ? parseZenCatalogResponse(body) : parseKiloCatalogResponse(body);
   if (models.length === 0) {
    return {

@@ -173,6 +173,23 @@ export function resolveToolcallAuditPath(): string {
  }
 }
 
+/**
+ * Runtime auto-retirement registry (src/retired-models.ts): model ids that
+ * answered a model-level death verdict, persisted so a restart cannot revive
+ * them before upstream lists them again.
+ */
+export function resolveRetiredModelsPath(): string {
+ try {
+  return dataFilePath("pi-freeflow-retired-models.json");
+ } catch {
+  return path.join(
+   path.dirname(fileURLToPath(import.meta.url)),
+   "..",
+   ".retired-models.json",
+  );
+ }
+}
+
 export function resolveSessionPinPath(): string {
  try {
   return dataFilePath("pi-freeflow-session-pins.json");
@@ -192,6 +209,7 @@ export const CATALOG_CACHE_LOCK_FILE = `${CATALOG_CACHE_FILE}.lock`;
 export const DEBUG_STATE_FILE = resolveDebugStatePath();
 export const UPDATE_CACHE_FILE = resolveUpdateCachePath();
 export const ONBOARDED_FLAG_FILE = resolveOnboardedFlagPath();
+export const RETIRED_MODELS_FILE = resolveRetiredModelsPath();
 export const UPDATE_CHECK_TTL_MS = 86_400_000;
 
 // ── Security & Relay Validation ─────────────────────────────────────
