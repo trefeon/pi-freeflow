@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.49.0
+
+### Minor Changes
+
+- The free-model catalog now maintains itself. A model that upstream retires is dropped from the picker and `/v1/models` the moment it answers a model-level death verdict (410 deprecated, 401 not supported, 404 model not found, or 400 "Model is unavailable"), and the retirement survives restarts. A retired model that appears again in a live listing is revived automatically on the next refresh. Availability faults (402/403/408/429/5xx, timeouts, "Endpoint is unavailable") never retire anything.
+
+### Patch Changes
+
+- Retired two OpenCode Zen free models that upstream removed: `longcat-2.5-free` answers `410 Model has been deprecated` and `tidepool-alpha-free` answers `400 Model is unavailable`, and both are gone from every live Zen listing. The bundled baseline is 30 models (9 OpenCode Zen, 12 KiloCode, 1 Cline, 8 OVHcloud).
+
 ## 1.48.0
 
 ### Minor Changes
