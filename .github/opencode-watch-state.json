@@ -3,10 +3,9 @@
   "fileShas": {
     "identifier.ts": "77fc45a0401f03877521a6219e9691377e882a628826cc1489d51bc389c2f2fc",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
-    "zen.mdx": "6931df8b901c43ccd9d0521c5ad0baf293fa6272255c160040a2b461aa6a3fe8"
+    "zen.mdx": "323acbf50d66dc0de167a1177e7d079806e87982af84f11daaa7c26f01e7a822"
   },
   "freeModels": [
-    "beam-free",
     "big-pickle",
     "deepseek-v4.1-flash-free",
     "flint-40b-free",
@@ -18,5 +17,5 @@
     "nemotron-3.5-super-vl-free",
     "seaglass-alpha-free"
   ],
-  "lastChecked": "2026-11-28T12:49:22.160Z"
+  "lastChecked": "2026-12-01T22:23:37.000Z"
 }
