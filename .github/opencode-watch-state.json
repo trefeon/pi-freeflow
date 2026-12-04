@@ -1,5 +1,5 @@
 {
-  "lastRelease": "v1.19.6",
+  "lastRelease": "v2.4.4",
   "fileShas": {
     "identifier.ts": "77fc45a0401f03877521a6219e9691377e882a628826cc1489d51bc389c2f2fc",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
@@ -17,5 +17,5 @@
     "nemotron-3.5-super-vl-free",
     "seaglass-alpha-free"
   ],
-  "lastChecked": "2026-12-01T22:23:37.000Z"
+  "lastChecked": "2026-12-04T05:03:21.857Z"
 }
