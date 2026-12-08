@@ -1,9 +1,9 @@
 {
-  "lastRelease": "v2.4.5",
+  "lastRelease": "v2.4.6",
   "fileShas": {
     "identifier.ts": "77fc45a0401f03877521a6219e9691377e882a628826cc1489d51bc389c2f2fc",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
-    "zen.mdx": "cee885dbf6a22be63da25f57355b0edf9f2c94dcd9b910426dce9d7488847a6f"
+    "zen.mdx": "1d62aada969161038568ebf25a1951c21baa5b3dcd02cd3597b273f6149c3a7d"
   },
   "freeModels": [
     "big-pickle",
@@ -19,5 +19,5 @@
     "subq-savant-1.4-free",
     "tinsel-alpha-free"
   ],
-  "lastChecked": "2026-12-07T14:55:30.768Z"
+  "lastChecked": "2026-12-08T15:18:21.071Z"
 }
