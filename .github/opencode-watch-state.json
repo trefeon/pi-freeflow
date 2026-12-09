@@ -1,9 +1,9 @@
 {
-  "lastRelease": "v2.4.6",
+  "lastRelease": "v2.5.0",
   "fileShas": {
     "identifier.ts": "77fc45a0401f03877521a6219e9691377e882a628826cc1489d51bc389c2f2fc",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
-    "zen.mdx": "1d62aada969161038568ebf25a1951c21baa5b3dcd02cd3597b273f6149c3a7d"
+    "zen.mdx": "da45e98386ebb17a1a79b15c8e29ad9512bf258add3d6e4c5f94d200d6bd6840"
   },
   "freeModels": [
     "big-pickle",
@@ -13,11 +13,11 @@
     "iceman-free",
     "jev-1.13-free",
     "mimo-v2.6-flash-free",
+    "muse-ember-1.1-free",
     "nemotron-3.5-lightning-free",
     "nemotron-3.5-super-vl-free",
     "seaglass-alpha-free",
-    "subq-savant-1.4-free",
-    "tinsel-alpha-free"
+    "subq-savant-1.4-free"
   ],
-  "lastChecked": "2026-12-08T15:18:21.071Z"
+  "lastChecked": "2026-12-09T17:44:48.243Z"
 }
