@@ -1,14 +1,14 @@
 {
-  "lastRelease": "v2.5.0",
+  "lastRelease": "v2.5.1",
   "fileShas": {
     "identifier.ts": "77fc45a0401f03877521a6219e9691377e882a628826cc1489d51bc389c2f2fc",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
-    "zen.mdx": "da45e98386ebb17a1a79b15c8e29ad9512bf258add3d6e4c5f94d200d6bd6840"
+    "zen.mdx": "4236c8207200ce80b6eba46ef89c73865986b407c070dd0f52107175ec56ccef"
   },
   "freeModels": [
     "big-pickle",
     "deepseek-v4.1-flash-free",
-    "flint-40b-free",
+    "flint-v1.1-free",
     "hy4-flash-free",
     "iceman-free",
     "jev-1.13-free",
@@ -19,5 +19,5 @@
     "seaglass-alpha-free",
     "subq-savant-1.4-free"
   ],
-  "lastChecked": "2026-12-09T17:44:48.243Z"
+  "lastChecked": "2026-12-10T19:24:06.521Z"
 }
