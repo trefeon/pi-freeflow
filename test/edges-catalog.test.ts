@@ -318,7 +318,8 @@ test("isFreeCatalogId accepts -free, :free, /free and known ids, rejects paid an
 	// recognition, and the Kilo ids carry `:free`. Both free MiniMax M3.1
 	// Flash endpoints retired on 2026-10-23, so both are dead now.
 	assert.equal(isFreeCatalogId("minimax-m3.1-flash-free"), false);
-	assert.equal(isFreeCatalogId("flint-40b-free"), true);
+	assert.equal(isFreeCatalogId("flint-40b-free"), false, "deprecated 2026-12-10");
+	assert.equal(isFreeCatalogId("beam-free"), false, "deprecated 2026-12-10");
 	assert.equal(isFreeCatalogId("minimax/minimax-m3.1-flash:free"), false);
 	assert.equal(isFreeCatalogId("nvidia/nemotron-3.5-super-vl:free"), true);
 	assert.equal(isFreeCatalogId("reflection/beam-free"), false, "discontinued 2026-11-09");

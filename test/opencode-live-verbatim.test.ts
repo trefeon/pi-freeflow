@@ -65,12 +65,12 @@ test("live wire: opencode/ model prefix is stripped to the bare id", () => {
 	assert.equal(chat.model, "hy4-flash-free");
 
 	const responses: Record<string, unknown> = {
-		model: "opencode/beam-free",
+		model: "opencode/iceman-free",
 		input: "hi",
 		tools: [{ type: "function", name: "bash", parameters: { type: "object" } }],
 	};
 	enforceOpencodeFingerprint(responses, "/v1/responses");
-	assert.equal(responses.model, "beam-free");
+	assert.equal(responses.model, "iceman-free");
 });
 
 test("live wire: agent turns carry no temperature/reasoning_effort, title turns keep both", () => {

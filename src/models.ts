@@ -1,8 +1,8 @@
 /**
  * Static model definitions and upstream routing catalogs for pi-freeflow
  *
- * Defines the 30 verified free models (live-verified 2026-11-27):
- * - 9 OpenCode Zen models (all Chat Completions / Responses)
+ * Defines the 28 verified free models (live-verified 2026-12-11):
+ * - 7 OpenCode Zen models (all Chat Completions / Responses)
  * - 12 KiloCode Keyless Gateway models (OpenRouter format)
  * - 1 Cline direct-only model (per-user pool; cline/nemotron-3.5-super-vl)
  * - 8 OVHcloud AI Endpoints models (keyless, direct-only)
@@ -131,32 +131,6 @@ export const OPENCODE_MODELS: ModelDef[] = [
    max: "max",
   },
  },
- {
-  // Added 2026-10-17: Reflection AI's Beam 501B open-weight MoE model (23B active),
-  // added as a limited-time free model on OpenCode Zen (/zen/v1/models: beam-free).
-  // Live-probed 2026-10-17: 200 with stream:true and tool sextet.
-  // Context window: 1_048_576 tokens (1M), maxTokens: 131_072.
-  // Probed boundary: filler up to 900,000 words (~1.1M tokens) answers 200.
-  // Input: text-only (image probe answers 400 "Beam supports text input only").
-  // Wire format: Chat Completions (/v1/responses answers 400 ModelProtocolUnsupported).
-  // Reasoning effort ladder: minimal is rejected with 400 (unsupported_value),
-  // low/medium/high/xhigh/max all answer 200 with reasoning.
-  id: "beam-free",
-  name: "Beam Free [OpenCode]",
-  reasoning: true,
-  contextWindow: 1_048_576,
-  maxTokens: 131_072,
-  input: ["text"],
-  thinkingLevelMap: {
-   off: null,
-   minimal: null,
-   low: "low",
-   medium: "medium",
-   high: "high",
-   xhigh: "xhigh",
-   max: "max",
-  },
- },
 {
   // Added 2026-10-15: new free model on the OpenCode Zen lane. Live-verified by
   // probe, NOT copied from the published catalog — the entry for this exact
@@ -196,45 +170,6 @@ export const OPENCODE_MODELS: ModelDef[] = [
    max: "max",
   },
 },
- {
-  // Added 2026-10-22. Availability on this lane is bursty: the same day it
-  // answered 1 of 19 probes across ~25 minutes and later 8 of 8 over 43
-  // seconds through an owned proxy. A 503 "Endpoint is unavailable" burst is
-  // retryable, not a death signal — never prune on it.
-  // Context: 262,144 measured. The gateway refuses a 323,580-token input with
-  // "longer than the model's context length (262144)", and a needle planted
-  // at prompt_tokens 129,736 is recalled. One near-window sample at 258,970
-  // missed once, so the top of the window is a recall boundary, not a
-  // truncation boundary.
-  // maxTokens: 65,536 published (models.dev /opencode). Acceptance is not a
-  // cap — 65,536 and 70,000 both answer 200 — so the published figure stays
-  // the budget.
-  // Effort ladder: low/medium/high/xhigh/max all answer 200 with reasoning.
-  // `off` and a bogus value answer 422 with the generic "Endpoint is
-  // unavailable" body, and `minimal` is accepted but absent from the
-  // published ladder, so all three stay null.
-  // Verified natively on BOTH shapes: chat stream + tool call + agent loop,
-  // and /v1/responses with bare-string and array input. /v1/messages is
-  // refused 400 ModelProtocolUnsupported. `api` stays unset (chat is the
-  // default) so the responses path keeps its native mapping. The
-  // /v1/responses + tools path was not reachable during the outage window,
-  // so that specific combination is unverified.
-  id: "flint-40b-free",
-  name: "Flint 40B [OpenCode]",
-  reasoning: true,
-  contextWindow: 262_144,
-  maxTokens: 65_536,
-  input: ["text"],
-  thinkingLevelMap: {
-   off: null,
-   minimal: null,
-   low: "low",
-   medium: "medium",
-   high: "high",
-   xhigh: "xhigh",
-   max: "max",
-  },
- },
  {
   // Added 2026-11-06: Stealth model on OpenCode Zen (/zen/v1/models: iceman-free).
   // 262,144 context, 131,072 max output. Modalities: text.
@@ -664,9 +599,7 @@ export const MODEL_ALIASES: Record<string, string> = {
  "glyph-cluster": "stealth/glyph-cluster",
  "mimo-v2.6-flash": "mimo-v2.6-flash-free",
  "nemotron-3.5-super-vl": "nemotron-3.5-super-vl-free",
- "beam": "beam-free",
  "deepseek-v4.1-flash": "deepseek-v4.1-flash-free",
- "flint": "flint-40b-free",
  "hy4-flash": "hy4-flash-free",
  "iceman": "iceman-free",
  "nemotron-3.5-super-vl-kilo": "nvidia/nemotron-3.5-super-vl:free",
@@ -723,7 +656,7 @@ export const OVH_MODEL_IDS = new Set<string>([
   .map(([alias]) => alias),
 ]);
 /**
- * Combined list of all 30 static free models (canonical)
+ * Combined list of all 28 static free models (canonical)
  */
 export const ALL_MODELS: ModelDef[] = [...OPENCODE_MODELS, ...KILO_MODELS, ...CLINE_MODELS, ...OVH_MODELS];
 

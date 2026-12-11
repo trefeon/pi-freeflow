@@ -67,7 +67,6 @@ test("1M context window models are properly configured", () => {
 	const oneMillionModels = [
 		"cline/nemotron-3.5-super-vl",
 		"mimo-v2.6-flash-free",
-		"beam-free",
 		"deepseek-v4.1-flash-free",
 		"nemotron-3.5-lightning-free",
 		"nemotron-3.5-super-vl-free",
@@ -125,20 +124,6 @@ test("2026-09-22 and 2026-09-28 additions route to the correct upstream with ver
 	assert.equal(getModelUpstream("stealth/glyph-cluster"), "kilo");
 	assert.equal(getModelUpstream("glyph-cluster"), "kilo");
 });
-	test("2026-10-16 Zen drift additions carry verified specs (issue #71)", () => {
-		const beam = getModelDef("beam-free");
-		assert.ok(beam);
-		assert.equal(beam.reasoning, true);
-		assert.equal(beam.contextWindow, 1_048_576);
-		assert.equal(beam.maxTokens, 131_072);
-		assert.deepEqual(beam.input, ["text"]);
-		assert.equal(beam.thinkingLevelMap?.minimal, null);
-		assert.equal(beam.thinkingLevelMap?.low, "low");
-		assert.equal(beam.thinkingLevelMap?.max, "max");
-		assert.equal(getModelUpstream("beam-free"), "opencode");
-		assert.equal(getModelUpstream("beam"), "opencode");
-	});
-
 test("2026-09-28 pruned models stay out of the static catalog", () => {
  // Gone from the live Kilo free list: :free IDs absent, keyless 404.
  // Only paid counterparts remain (isFree:false), so nothing registers.
@@ -187,8 +172,8 @@ test("model aliases resolve correctly to canonical IDs", () => {
  assert.equal(resolveCanonicalModelId("minimax-m3.1-flash"), "minimax-m3.1-flash");
  assert.equal(getModelDef("minimax-m3.1-flash"), undefined);
  assert.equal(MODEL_MAP.has("minimax-m3.1-flash"), false);
- assert.equal(resolveCanonicalModelId("flint"), "flint-40b-free");
- assert.equal(resolveCanonicalModelId("beam"), "beam-free");
+ assert.equal(resolveCanonicalModelId("flint"), "flint");
+ assert.equal(resolveCanonicalModelId("beam"), "beam");
  assert.equal(resolveCanonicalModelId("nemotron-3.5-super-vl"), "nemotron-3.5-super-vl-free");
  assert.equal(resolveCanonicalModelId("crouton"), "crouton");
  assert.equal(getModelDef("crouton"), undefined);
@@ -210,28 +195,7 @@ test("model aliases resolve correctly to canonical IDs", () => {
  assert.equal(allRegistered.length, ALL_MODELS.length);
 });
 
-test("2026-10-22 additions: five lane-verified entries and their twins", () => {
-	const zenLane: Array<[string, number, number]> = [
-		["flint-40b-free", 262_144, 65_536],
-	];
-	for (const [id, ctx, max] of zenLane) {
-		const m = getModelDef(id);
-		assert.ok(m, `${id} exists`);
-		assert.equal(m!.contextWindow, ctx, `${id} context`);
-		assert.equal(m!.maxTokens, max, `${id} max`);
-		assert.equal(m!.reasoning, true, `${id} reasoning`);
-		assert.equal(m!.api, undefined, `${id} stays chat-native (no api override)`);
-		assert.equal(m!.thinkingFormat, undefined, `${id} stays on the flat Zen effort shape`);
-		assert.equal(getModelUpstream(id), "opencode", `${id} must route to Zen`);
-		const map = m!.thinkingLevelMap!;
-		assert.equal(map.off, null, `${id}.off`);
-		assert.equal(map.minimal, null, `${id}.minimal`);
-		assert.equal(map.low, "low", `${id}.low`);
-		assert.equal(map.xhigh, "xhigh", `${id}.xhigh`);
-		assert.equal(map.max, "max", `${id}.max`);
-	}
-	assert.deepEqual(getModelDef("flint-40b-free")!.input, ["text"]);
-
+test("2026-10-22 additions: surviving Kilo entries and retired twins", () => {
 	const kiloLane: Array<[string, number, number, string[]]> = [
 		["nvidia/nemotron-3.5-super-vl:free", 1_000_000, 131_072, ["text", "image"]],
 		["liquid/lfm-3-1.7b:free", 262_144, 8_192, ["text"]],
@@ -312,9 +276,6 @@ test("catalog spec lock: published/served ctx/max/reasoning per model", () => {
   // output, the highest published ceiling across the twins.
   "nemotron-3.5-super-vl-free": { ctx: 1_048_576, max: 235_929, reasoning: true },
   "big-pickle": { ctx: 200_000, max: 32_000, reasoning: true },
-	// Added 2026-10-17: Reflection AI's Beam 501B open-weight MoE model, limited-time
-	// free model on Zen (/zen/v1/models: beam-free); boundary probe up to 900k words (~1.1M tokens).
-	"beam-free": { ctx: 1_048_576, max: 131_072, reasoning: true },
   // Added 2026-10-15 (live: Zen /v1/models listing + gated-lane 200 carrying the
   // full fingerprint; chat-only, /v1/responses answers 400 ModelProtocolUnsupported).
   // Reconciled 2026-10-20: 1,048,576 ctx now matches the published twin AND the
@@ -324,11 +285,6 @@ test("catalog spec lock: published/served ctx/max/reasoning per model", () => {
   // named paid id. Output 393,216, the live gateway boundary (384 * 1024) and
   // the highest twin figure; models.dev rounds it to 384,000.
   "deepseek-v4.1-flash-free": { ctx: 1_048_576, max: 393_216, reasoning: true },
-  // Added 2026-10-22: the gateway refuses a 323,580-token input with
-  // "longer than the model's context length (262144)" and recalls a needle at
-  // prompt_tokens 129,736; 65,536 output is the published figure (70,000 is
-  // also accepted, so acceptance is not a cap).
-  "flint-40b-free": { ctx: 262_144, max: 65_536, reasoning: true },
   "iceman-free": { ctx: 262_144, max: 131_072, reasoning: true },
   "hy4-flash-free": { ctx: 1_048_576, max: 65_536, reasoning: true },
   // KiloCode Gateway
@@ -466,7 +422,7 @@ test("new alias map resolves to canonical kilo ids", () => {
 	assert.equal(resolveCanonicalModelId("glyph-cluster"), "stealth/glyph-cluster");
 	assert.equal(resolveCanonicalModelId("mimo-v2.6-flash"), "mimo-v2.6-flash-free");
 	assert.equal(resolveCanonicalModelId("glm-5.3-flash"), "glm-5.3-flash");
-	assert.equal(resolveCanonicalModelId("beam"), "beam-free");
+	assert.equal(resolveCanonicalModelId("beam"), "beam");
 });
 
 test("union-alpha is pruned from the static catalog", () => {
@@ -701,4 +657,16 @@ test("2026-11-27 Zen sync: retire longcat-2.5-free and tidepool-alpha-free (issu
 	assert.equal(resolveCanonicalModelId("tidepool"), "tidepool");
 	assert.equal(MODEL_MAP.has("longcat"), false);
 	assert.equal(MODEL_MAP.has("tidepool"), false);
+});
+
+test("2026-12-11 Zen sync: retire beam-free and flint-40b-free (issue #146)", () => {
+	for (const retired of ["beam-free", "flint-40b-free"]) {
+		assert.equal(MODEL_MAP.get(retired), undefined, `${retired} must not be in MODEL_MAP`);
+		assert.equal(ALL_MODELS.some((m) => m.id === retired), false, `${retired} must not be in ALL_MODELS`);
+		assert.ok(DEAD_MODEL_IDS.has(retired), `${retired} must be dead-listed so caches cannot revive it`);
+	}
+	assert.equal(resolveCanonicalModelId("beam"), "beam");
+	assert.equal(resolveCanonicalModelId("flint"), "flint");
+	assert.equal(MODEL_MAP.has("beam"), false);
+	assert.equal(MODEL_MAP.has("flint"), false);
 });

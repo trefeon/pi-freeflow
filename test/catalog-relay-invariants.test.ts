@@ -7,13 +7,13 @@ import { VERCEL_RELAY_WORKER, CLOUDFLARE_RELAY_WORKER, DENO_RELAY_SCRIPT } from 
 import { isSubstantial } from "../src/stream-pipe.ts";
 import { loadRelayCore } from "./_relay-core.ts";
 
-test("catalog 30 = 9 OpenCode + 12 Kilo + 1 Cline + 8 OVH", () => {
-	assert.equal(OPENCODE_MODELS.length, 9);
+test("catalog 28 = 7 OpenCode + 12 Kilo + 1 Cline + 8 OVH", () => {
+	assert.equal(OPENCODE_MODELS.length, 7);
 	assert.equal(KILO_MODELS.length, 12);
 	assert.equal(CLINE_MODELS.length, 1);
 	assert.equal(OVH_MODELS.length, 8);
-	assert.equal(ALL_MODELS.length, 30);
-	assert.equal(new Set(ALL_MODELS.map((m) => m.id)).size, 30);
+	assert.equal(ALL_MODELS.length, 28);
+	assert.equal(new Set(ALL_MODELS.map((m) => m.id)).size, 28);
 });
 
 test("aliases deduplicated and wrong removed", () => {
@@ -33,7 +33,9 @@ test("aliases deduplicated and wrong removed", () => {
  assert.equal(resolveCanonicalModelId("iceman"), "iceman-free");
  assert.equal(resolveCanonicalModelId("inkling-2-small"), "inkling-2-small");
  assert.equal(resolveCanonicalModelId("tidepool"), "tidepool");
-	assert.equal(Object.keys(MODEL_ALIASES).length, 28);
+ assert.equal(resolveCanonicalModelId("beam"), "beam");
+ assert.equal(resolveCanonicalModelId("flint"), "flint");
+	assert.equal(Object.keys(MODEL_ALIASES).length, 26);
 });
 
 test("log rotation 10MB x10", () => {

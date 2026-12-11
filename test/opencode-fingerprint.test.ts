@@ -840,13 +840,13 @@ test("tool_choice is auto-or-absent on Zen chat/responses; the messages lane kee
 });
 
 test("enforceOpencodeFingerprint: the chat lane clamps a flat reasoning_effort like the responses lane", () => {
-	// beam-free: `minimal` is not an offered rung — the live gateway
-	// enumerates max/xhigh/high/medium/low only (issue #62). The chat lane
-	// must run the same clampedEffortFor algorithm normalizeResponsesBody
-	// runs on the responses lane, so an unsupported flat effort clamps to the
-	// model's highest supported rung instead of 400ing upstream.
+	// iceman-free: `minimal` is not an offered rung — the ladder supports
+	// low/high/max only. The chat lane must run the same clampedEffortFor
+	// algorithm normalizeResponsesBody runs on the responses lane, so an
+	// unsupported flat effort clamps to the model's highest supported rung
+	// instead of 400ing upstream.
 	const clamp: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		messages: [],
 		reasoning_effort: "minimal",
 	};
@@ -864,21 +864,21 @@ test("enforceOpencodeFingerprint: the chat lane clamps a flat reasoning_effort l
 	// A supported rung, a genuine off, and a key the map does not know all
 	// ride byte-identical, matching normalizeResponsesBody semantics.
 	const chosen: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		reasoning_effort: "high",
 	};
 	enforceOpencodeFingerprint(chosen, "/v1/chat/completions");
 	assert.equal(chosen.reasoning_effort, "high", "a supported effort is untouched");
 
 	const off: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		reasoning_effort: "off",
 	};
 	enforceOpencodeFingerprint(off, "/v1/chat/completions");
 	assert.equal(off.reasoning_effort, "off", "genuine off is never rewritten");
 
 	const unknown: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		reasoningEffort: "bogus",
 	};
 	enforceOpencodeFingerprint(unknown, "/v1/chat/completions");
@@ -886,7 +886,7 @@ test("enforceOpencodeFingerprint: the chat lane clamps a flat reasoning_effort l
 
 	// The Zen messages lane carries no flat effort spelling and stays untouched.
 	const messagesLane: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		messages: [],
 		reasoning_effort: "bogus",
 	};
@@ -1088,24 +1088,24 @@ test("normalizeResponsesBody: flat reasoning effort max|ultra clamp to xhigh", (
 
 test("normalizeResponsesBody: ultra rewrites to the model's mapped max value", () => {
 	// `ultra` is an alias, never a value the gateway enumerates: a model whose
-	// ladder supports `max` (beam-free's live set is max/xhigh/high/medium/
-	// low) used to forward the alias upstream and eat a 400.
+	// ladder supports `max` (iceman-free's live set is low/high/max) used to
+	// forward the alias upstream and eat a 400.
 	const nested: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		input: "hi",
 		reasoning: { effort: "ultra" },
 	};
 	normalizeResponsesBody(nested);
 	assert.deepEqual(nested.reasoning, { effort: "max" }, "nested ultra rewrites to the mapped max");
 	const flat: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		input: "hi",
 		reasoning_effort: "ULTRA",
 	};
 	normalizeResponsesBody(flat);
 	assert.equal(flat.reasoning_effort, "max", "flat field rewrites too, case-insensitively");
 	const camel: Record<string, unknown> = {
-		model: "beam-free",
+		model: "iceman-free",
 		input: "hi",
 		reasoningEffort: "ultra",
 	};

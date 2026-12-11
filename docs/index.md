@@ -4,7 +4,7 @@ layout: home
 
 hero:
   name: "pi-freeflow"
-  text: "30 free models. Up to 1M context. Zero API keys."
+  text: "28 free models. Up to 1M context. Zero API keys."
   tagline: "Thin OMP/Pi provider: model list + relay proxy + logs. Host pi-ai owns thinking & normalization."
   actions:
     - theme: brand
@@ -15,8 +15,8 @@ hero:
       link: https://github.com/trefeon/pi-freeflow
 
 features:
-  - title: "30 Curated Free Models"
-    details: 9 OpenCode Zen + 12 KiloCode Gateway + 1 Cline + 8 OVHcloud AI Endpoints in the verified baseline, plus compatible free Kilo models discovered automatically — up to 1M context, 384K output, vision support, no API keys.
+  - title: "28 Curated Free Models"
+    details: 7 OpenCode Zen + 12 KiloCode Gateway + 1 Cline + 8 OVHcloud AI Endpoints in the verified baseline, plus compatible free Zen and Kilo models discovered automatically — up to 1M context, 384K output, vision support, no API keys.
   - title: "BYO Relay Pool"
     details: Round-robin across your own relays — a self-hosted pool that runs many egress IPs on one small host, or Cloudflare Workers / Vercel Edge / Deno Deploy workers. With the Bun transport on, relays that support CONNECT carry OpenCode Zen too.
   - title: "Adaptive Failover"
@@ -26,7 +26,7 @@ features:
   - title: "Thin by Design"
     details: No build step, one runtime dep, no payload normalizer — host pi-ai owns thinking and reasoning translation.
   - title: "Release-Channel Updates"
-    details: Installs and updates take the GitHub release tarball — no npm account, no registry session, no publish step. `/freeflow update` resolves the newest tag, downloads that tag's asset, and installs the local file; the daemon restarts on it.
+    details: Installs and updates take the GitHub release tarball — no npm account, no registry session, no publish step. `/freeflow update` resolves the newest tag, downloads that tag's asset, updates the loaded install in place, and verifies the version before restarting the daemon.
   - title: "Observable Logging"
     details: Auto-rotating 10MB file logger at ~/.pi/agent/pi-freeflow.log with request correlation IDs, plus a per-turn tool-call audit log for failed and retried turns.
 ---

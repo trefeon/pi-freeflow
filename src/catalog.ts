@@ -219,12 +219,10 @@ export const DEAD_MODEL_IDS = new Set<string>([
  // (2026-11-09) — answers HTTP 404 "The requested model is currently unavailable".
  "liquid/lfm-2.5-2.6b:free",
  // reflection/beam-free: discontinued upstream on KiloCode (2026-11-09) —
- // answers HTTP 404 "The requested model does not exist". The Zen beam-free
- // twin is a separate serving route and remains active.
+ // answers HTTP 404 "The requested model does not exist".
  "reflection/beam-free",
  // recursive/flint-v1.0:free: discontinued upstream on KiloCode (2026-11-09) —
- // answers HTTP 404 "The requested model is currently unavailable". The Zen
- // flint-40b-free twin is a separate serving route and remains active.
+ // answers HTTP 404 "The requested model is currently unavailable".
  "recursive/flint-v1.0:free",
  // xingchen-agi/xing4.0-29b-a4b:free: discontinued upstream on KiloCode (2026-11-09) —
  // answers HTTP 404 "The requested model is currently unavailable".
@@ -246,6 +244,14 @@ export const DEAD_MODEL_IDS = new Set<string>([
  // answers HTTP 400 "Upstream request failed: Model is unavailable" and is absent from
  // every live listing; the same removal-plus-unavailable signature as step-5-preview-free.
  "tidepool-alpha-free",
+ // beam-free: deprecated upstream on OpenCode Zen (2026-12-10, issue #146) —
+ // answers HTTP 410 "Model beam-free has been deprecated" / HTTP 400 "Model is unavailable"
+ // and is absent from live /inference/v1/models.
+ "beam-free",
+ // flint-40b-free: deprecated upstream on OpenCode Zen (2026-12-10, issue #146) —
+ // answers HTTP 410 "Model flint-40b-free has been deprecated. Use flint-v1.1-free instead."
+ // and is absent from live /inference/v1/models.
+ "flint-40b-free",
 ]);
 /**
  * True when a model id must never enter the catalog: the reviewed static

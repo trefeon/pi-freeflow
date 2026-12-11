@@ -1,6 +1,6 @@
 # pi-freeflow
 
-> 30 verified free models (plus dynamically discovered Kilo models) with up to 1M context. No API keys to manage. Add your own relays to spread requests across more IPs.
+> 28 verified free models (plus dynamically discovered Zen and Kilo models) with up to 1M context. No API keys to manage. Add your own relays to spread requests across more IPs.
 
 Thin by design: a model list, a relay proxy, and a log. The host (`pi-ai`) handles thinking, normalization, and provider behavior.
 
@@ -15,7 +15,7 @@ Thin by design: a model list, a relay proxy, and a log. The host (`pi-ai`) handl
 
 | Feature | What it does | Cost |
 | :--- | :--- | :--- |
-| **30+ free models** | 9 from OpenCode Zen, 12 from KiloCode Gateway (plus compatible free Kilo models discovered dynamically), 1 from Cline, 8 from OVHcloud AI Endpoints, context windows up to 1M. Full list below. | **$0** |
+| **28+ free models** | 7 from OpenCode Zen, 12 from KiloCode Gateway (plus compatible free Zen and Kilo models discovered dynamically), 1 from Cline, 8 from OVHcloud AI Endpoints, context windows up to 1M. Full list below. | **$0** |
 | **Self-maintaining catalog** | New free models appear from the live Zen and Kilo listings; a model that upstream retires is dropped from the picker the moment it answers a model-level death verdict (410/401/model-level 404/400 "Model is unavailable") and stays dropped across restarts. Availability faults never retire anything, and a retired id that reappears in a live listing is revived automatically. | **$0** |
 | **Relay pool** | Route requests through your own relays: a self-hosted egress pool (many egress IPs on one small host) or Cloudflare Workers / Deno Deploy / Vercel Edge workers. Traffic spreads across the pool, or stays on one sticky relay. A relay that rate-limits, times out, or drops the connection cools down while healthy ones take its traffic. With the Bun transport on, relays that support `CONNECT` keep serving OpenCode Zen too — the TLS handshake stays local, only the TCP leg leaves through the relay. | **$0** beyond your host or platforms' free tiers |
 | **Automatic fallback** | When every relay is cooling down, requests go direct to upstream instead of failing. | **$0** |
@@ -50,7 +50,9 @@ npm i -g ./pi-freeflow.tgz    # or: bun add -g ./pi-freeflow.tgz
 > release tarball** and then installing that local file. Never install from
 > the npm registry: all updates come from GitHub releases. `/freeflow update`
 > follows the same rule: it reads the newest GitHub release tag, downloads that
-> release's tarball, and installs it with npm or bun.
+> release's tarball, updates the directory the host actually loaded (global
+> prefix, host-managed `node_modules`, or unpacked release directory), and
+> verifies the installed version before restarting the proxy daemon.
 > pi-freeflow is an extension loaded by the host, not a standalone CLI; it works
 > on OMP and Pi only (they share the extension API).
 
@@ -65,7 +67,7 @@ omp
 **OMP, one shot:**
 ```bash
 omp -p --model freeflow/deepseek-v4.1-flash-free "build me a SaaS"
-omp -p --model freeflow/longcat:high "solve this bug"   # alias + thinking level
+omp -p --model freeflow/deepseek-v4.1-flash:high "solve this bug"   # alias + thinking level
 ```
 
 **Pi, interactive:**
@@ -76,7 +78,7 @@ pi
 
 **Pi, one shot:**
 ```bash
-pi -p --model freeflow/longcat:high "solve this bug"
+pi -p --model freeflow/deepseek-v4.1-flash:high "solve this bug"
 ```
 
 Model IDs accept a full canonical ID, a short alias (see the tables below),
@@ -242,7 +244,7 @@ The same command set works identically in OMP and Pi:
 
 ---
 
-### 30 baseline models, one command
+### 28 baseline models, one command
 
 ```bash
 /model → freeflow → pick
@@ -252,7 +254,7 @@ Every model specification is reconciled against [models.dev](https://models.dev/
 
 The host catalog carries text and image inputs only. Upstream video and audio support (MiMo: audio + video; GLM 5.3 Flash: video + PDF; Nemotron Super VL and Nano Omni: video) is therefore not selectable from the picker and is not declared in `input`.
 
-#### OpenCode Zen (9 models), Chat Completions API
+#### OpenCode Zen (7 models), Chat Completions API
 
 Good defaults for long coding sessions and agentic work.
 
@@ -262,9 +264,7 @@ Good defaults for long coding sessions and agentic work.
 | `nemotron-3.5-lightning-free` | NVIDIA | **1M** (1.000.000) | **235K** (235.929) | `minimal … xhigh` | ❌ |
 | `nemotron-3.5-super-vl-free` | NVIDIA | **1M** (1.048.576) | **235K** (235.929) | `minimal … xhigh` | ✅ |
 | `big-pickle` | Big Pickle | **200K** (200.000) | **32K** (32.000) | `high / max` | ❌ |
-| `beam-free` | Reflection AI | **1M** (1.048.576) | **131K** (131.072) | `low … max` | ❌ |
 | `deepseek-v4.1-flash-free` | DeepSeek | **1M** (1.048.576) | **393K** (393.216) | `low / high / max` | ✅ |
-| `flint-40b-free` | Recursive | **262K** (262.144) | **65K** (65.536) | `low … max` | ❌ |
 | `iceman-free` | Stealth | **262K** (262.144) | **131K** (131.072) | `low / high / max` | ❌ |
 | `hy4-flash-free` | Tencent | **1M** (1.048.576) | **65K** (65.536) | `high` | ✅ |
 
@@ -419,7 +419,7 @@ pnpm smoke       # verifies extensions/index.ts loads without crashing
 #### Project structure
 
 ```
-├── models.ts                # 30-model baseline catalog definitions
+├── models.ts                # 28-model baseline catalog definitions
 ├── index.ts                 # extension entry, lifecycle hooks
 ├── catalog.ts               # model catalog cache (24h disk)
 ├── proxy.ts                 # local proxy server (127.0.0.1:28180)

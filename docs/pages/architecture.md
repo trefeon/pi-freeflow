@@ -40,7 +40,7 @@ src/
 ├── index.ts                 # Extension bootstrap, provider registration, lifecycle hooks
 ├── lease.ts                 # Client lease registry and heartbeat expiry for daemon retirement
 ├── logger.ts                # Structured, leveled, rotating file logger (10MB x 10)
-├── models.ts                # 30 bundled free model definitions and upstream mappings
+├── models.ts                # 28 bundled free model definitions and upstream mappings
 ├── opencode-fingerprint.ts  # Zen free-tier fingerprint enforcement + SSE stream aggregation
 ├── probe.ts                 # Relay reachability and egress-identity probes
 ├── proxy.ts                 # Loopback HTTP proxy server on 28180 with master/worker reuse
@@ -56,7 +56,7 @@ src/
 ├── types.ts                 # Core domain types, Pi/OMP ExtensionAPI and UI contracts
 ├── update-core.ts           # Version facts and GitHub release lookups shared by the checker and updater
 ├── update-checker.ts        # Background release check + update notification
-├── updater.ts               # /freeflow update: download the release tarball, install it with npm or bun
+├── updater.ts               # /freeflow update: target-aware release tarball install and post-install version check
 └── upstream-health.ts       # Zen gating detection with failover to a healthy Kilo model
 ```
 

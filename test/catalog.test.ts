@@ -816,9 +816,9 @@ test("resolveActiveModelId ignores aliases whose canonical model is inactive", (
 	const previous = getAliveCatalog();
 	try {
 		setAliveCatalog([]);
-		assert.equal(resolveActiveModelId("beam"), null);
+		assert.equal(resolveActiveModelId("iceman"), null);
 	} finally {
 		setAliveCatalog(previous);
 	}
-	assert.equal(resolveActiveModelId("beam"), "beam-free");
+	assert.equal(resolveActiveModelId("iceman"), "iceman-free");
 });
