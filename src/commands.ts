@@ -17,10 +17,18 @@ import {
  formatVersionDetail,
  formatVersionLine,
  getLocalVersion,
+ isGitCheckout,
  removeReleaseTarball,
+ resolveInstalledPackageRoot,
  runUpdateStep,
+ type UpdateStepOptions,
 } from "./update-core.ts";
-import { isCommandAvailable, selectGlobalUpdatePlan } from "./updater.ts";
+import {
+ installTarballUpdate,
+ probeCommandsAvailable,
+ probeNpmGlobalRoot,
+ resolveBunGlobalRoot,
+} from "./updater.ts";
 import { tokenAuthHeaders } from "./token.ts";
 import {
  deployCloudflareWorker,
@@ -166,10 +174,11 @@ function spawnWithProgress(
  cmd: string,
  args: string[],
  ctx: ExtensionContext,
- timeoutMs = 120_000,
+ opts: { timeoutMs?: number; cwd?: string } = {},
 ): Promise<number> {
  return runUpdateStep(cmd, args, {
-  timeoutMs,
+  timeoutMs: opts.timeoutMs ?? 120_000,
+  cwd: opts.cwd,
   onOutput: (line) => ctx.ui.notify(line, "info"),
   onWarning: (message) => ctx.ui.notify(message, "warning"),
  });
@@ -255,24 +264,41 @@ export function validateDeployProjectName(
  * calls the setter; the defaults are the real spawnWithProgress, the real
  * getClientPort() || PORT and the real killPortHolder.
  */
-let updateStepRunner = spawnWithProgress;
+type CommandUpdateStepRunner = (
+ cmd: string,
+ args: string[],
+ ctx: ExtensionContext,
+ opts?: { timeoutMs?: number; cwd?: string },
+) => Promise<number>;
+
+let updateStepRunner: CommandUpdateStepRunner = spawnWithProgress;
 let attachedPortResolver = (): number => getClientPort() || PORT;
 let attachedPortKiller: (port: number) => Promise<unknown> = killPortHolder;
 let daemonEnsurer: () => Promise<unknown> = ensureClientDaemon;
+let updatePackageRootResolver = (): string => resolveInstalledPackageRoot();
+let updateGlobalRootsOverride: { npmGlobalRoot?: string | null; bunGlobalRoot?: string | null } | null = null;
 
 /** Test seam for the /freeflow update restart path (null restores the real deps). */
 export function _setUpdateRestartDepsForTest(
  opts: {
-  runUpdateStep?: (cmd: string, args: string[], ctx: ExtensionContext) => Promise<number>;
+  runUpdateStep?: CommandUpdateStepRunner;
   resolveAttachedPort?: () => number;
   killAttachedPort?: (port: number) => Promise<unknown>;
   ensureDaemon?: () => Promise<unknown>;
+  packageRoot?: string;
+  npmGlobalRoot?: string | null;
+  bunGlobalRoot?: string | null;
  } | null,
 ): void {
  updateStepRunner = opts?.runUpdateStep ?? spawnWithProgress;
  attachedPortResolver = opts?.resolveAttachedPort ?? ((): number => getClientPort() || PORT);
  attachedPortKiller = opts?.killAttachedPort ?? killPortHolder;
  daemonEnsurer = opts?.ensureDaemon ?? ensureClientDaemon;
+ updatePackageRootResolver = opts?.packageRoot !== undefined ? () => opts.packageRoot! : resolveInstalledPackageRoot;
+ updateGlobalRootsOverride =
+  opts && (opts.npmGlobalRoot !== undefined || opts.bunGlobalRoot !== undefined)
+   ? { npmGlobalRoot: opts.npmGlobalRoot, bunGlobalRoot: opts.bunGlobalRoot }
+   : null;
 }
 
 export function createCommandSpec(
@@ -692,7 +718,8 @@ export function createCommandSpec(
      ctx.ui.notify(`Auto-update is currently ${current}. Use '/freeflow autoupdate on|off'`, "info");
     }
    } else if (sub === "update") {
-    if (isLinkedInstall()) {
+    const packageRoot = updatePackageRootResolver();
+    if (isLinkedInstall(packageRoot)) {
      ctx.ui.notify(
       "Linked install detected — restart your host app to pick up changes (no update needed).",
       "info",
@@ -715,11 +742,16 @@ export function createCommandSpec(
       if (!latest) {
        ctx.ui.notify("Could not check latest version (offline?)", "warning");
       } else {
-       const local = getLocalVersion();
+       const local = getLocalVersion(packageRoot);
        // Null local (unreadable package.json) can never prove up-to-date: run.
        const cmp = local === null ? 1 : compareVersions(latest, local);
        if (cmp <= 0) {
         ctx.ui.notify(`Already on latest (v${local})`, "info");
+       } else if (isGitCheckout(packageRoot)) {
+        ctx.ui.notify(
+         `Update available: v${local ?? "unknown"} → v${latest} — git checkout detected at ${packageRoot}; update with git pull instead.`,
+         "info",
+        );
        } else {
         ctx.ui.notify(`Update available: v${local ?? "unknown"} → v${latest} — updating…`, "info");
         // Install the tarball attached to the v<latest> GitHub release, so an
@@ -733,32 +765,41 @@ export function createCommandSpec(
           "warning",
          );
         } else {
-         const plan = selectGlobalUpdatePlan({
-          npmAvailable: isCommandAvailable("npm"),
-          bunAvailable: isCommandAvailable("bun"),
-          spec: tarball,
+         const [npmAvailable, bunAvailable] = await probeCommandsAvailable(["npm", "bun"]);
+         const npmGlobalRoot =
+          updateGlobalRootsOverride?.npmGlobalRoot !== undefined
+           ? updateGlobalRootsOverride.npmGlobalRoot
+           : npmAvailable
+            ? await probeNpmGlobalRoot()
+            : null;
+         const bunGlobalRoot =
+          updateGlobalRootsOverride?.bunGlobalRoot !== undefined
+           ? updateGlobalRootsOverride.bunGlobalRoot
+           : bunAvailable
+            ? resolveBunGlobalRoot()
+            : null;
+         const result = await installTarballUpdate({
+          packageRoot,
+          tarball,
+          latest,
+          beforeVersion: local,
+          npmAvailable,
+          bunAvailable,
+          npmGlobalRoot,
+          bunGlobalRoot,
+          runStep: (cmd: string, args: string[], stepOpts: UpdateStepOptions) =>
+           updateStepRunner(cmd, args, ctx, { timeoutMs: stepOpts.timeoutMs, cwd: stepOpts.cwd }),
+          onProgress: (message) => ctx.ui.notify(message, "info"),
          });
-         let code = 1;
-         let manual = `install ${tarball}`;
-         if (plan === null) {
-          ctx.ui.notify(
-           `No package manager found (npm, bun) — install ${tarball} by hand or see ${RELEASES_PAGE_URL}`,
-           "warning",
-          );
-         } else {
-          ctx.ui.notify(`Running ${plan.manual}…`, "info");
-          manual = plan.manual;
-          code = await updateStepRunner(plan.cmd, plan.args, ctx);
-         }
-         if (code === 0) {
+         if (result.ok) {
           await removeReleaseTarball(tarball);
           // Restart the daemon that is actually attached — a walked port must
           // not leave the old build serving after a successful update.
           try { await attachedPortKiller(attachedPortResolver()); } catch { }
           try { await daemonEnsurer(); } catch { }
-          ctx.ui.notify(`Updated to ${latest} and restarted proxy daemon`, "info");
-         } else if (plan !== null) {
-          ctx.ui.notify(`Update failed (exit ${code}) — try manually: ${manual}`, "warning");
+          ctx.ui.notify(`Updated to ${result.version} and restarted proxy daemon`, "info");
+         } else {
+          ctx.ui.notify(`Update failed: ${result.error}`, "warning");
          }
         }
        }

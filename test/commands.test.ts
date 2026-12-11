@@ -300,10 +300,26 @@ test("command spec: /freeflow logs does not treat a prototype key as a log level
  * imports. Everything is restored on the way out.
  */
 async function withDeterministicUpdateEnv(
-	deps: NonNullable<Parameters<typeof _setUpdateRestartDepsForTest>[0]>,
-	fn: () => Promise<void>,
+	deps: NonNullable<Parameters<typeof _setUpdateRestartDepsForTest>[0]> & {
+		initialVersion?: string;
+		withGitDir?: boolean;
+	},
+	fn: (ctx: { packageRoot: string; managedRoot: string; writeInstalledVersion: (version: string) => void }) => Promise<void>,
 ): Promise<void> {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-freeflow-update-shim-"));
+	const managedRoot = path.join(dir, "host-npm");
+	const packageRoot = path.join(managedRoot, "node_modules", "pi-freeflow");
+	fs.mkdirSync(path.join(packageRoot, "extensions"), { recursive: true });
+	fs.writeFileSync(path.join(packageRoot, "extensions", "index.ts"), "export {};\n", "utf8");
+	const writeInstalledVersion = (version: string): void => {
+		fs.writeFileSync(
+			path.join(packageRoot, "package.json"),
+			JSON.stringify({ name: "pi-freeflow", version }),
+			"utf8",
+		);
+	};
+	writeInstalledVersion(deps.initialVersion ?? "1.48.0");
+	if (deps.withGitDir) fs.mkdirSync(path.join(packageRoot, ".git"), { recursive: true });
 	const prevPath = process.env["PATH"];
 	const realFetch = globalThis.fetch;
 	try {
@@ -325,8 +341,14 @@ async function withDeterministicUpdateEnv(
 			// the install step itself is injected.
 			return { ok: true, arrayBuffer: async () => new Uint8Array([31, 139, 8, 0]).buffer };
 		}) as unknown as typeof fetch;
-		_setUpdateRestartDepsForTest({ ensureDaemon: () => Promise.resolve(PORT), ...deps });
-		await fn();
+		_setUpdateRestartDepsForTest({
+			ensureDaemon: () => Promise.resolve(PORT),
+			packageRoot,
+			npmGlobalRoot: null,
+			bunGlobalRoot: null,
+			...deps,
+		});
+		await fn({ packageRoot, managedRoot, writeInstalledVersion });
 	} finally {
 		_setUpdateRestartDepsForTest(null);
 		globalThis.fetch = realFetch;
@@ -340,15 +362,17 @@ async function withDeterministicUpdateEnv(
 // getClientPort() || PORT, never the base port alone — so a walked port cannot
 // leave a stale daemon serving the old build. Deleting the kill from the
 // handler fails these tests; an unconditional kill fails the failed-update case.
-test("command spec: /freeflow update kills the process on the attached proxy port", async () => {
+test("command spec: /freeflow update targets the loaded managed root and kills the attached proxy port", async () => {
 	const walkedPort = PORT + 1; // any port other than the base one
 	const killed: number[] = [];
-	const ran: string[] = [];
+	const ran: Array<{ cmd: string; args: string[]; cwd?: string }> = [];
 	const events: string[] = [];
+	let bumpInstalledVersion: ((v: string) => void) | null = null;
 	await withDeterministicUpdateEnv(
 		{
-			runUpdateStep: (cmd, args) => {
-				ran.push(`${cmd} ${args.join(" ")}`);
+			runUpdateStep: (cmd, args, _ctx, opts) => {
+				ran.push({ cmd, args, cwd: opts?.cwd });
+				bumpInstalledVersion?.("99.0.0");
 				return Promise.resolve(0);
 			},
 			resolveAttachedPort: () => walkedPort,
@@ -358,7 +382,8 @@ test("command spec: /freeflow update kills the process on the attached proxy por
 				return Promise.resolve(true);
 			},
 		},
-		async () => {
+		async ({ managedRoot, writeInstalledVersion }) => {
+			bumpInstalledVersion = writeInstalledVersion;
 			const spec = createCommandSpec(mockApi);
 			const { ctx, notifications } = createMockContext();
 			const uiNotify = ctx.ui.notify.bind(ctx.ui);
@@ -369,7 +394,11 @@ test("command spec: /freeflow update kills the process on the attached proxy por
 
 			await spec.handler("update", ctx);
 
-			assert.ok(ran.length > 0, "the update step must run before the restart");
+			assert.equal(ran.length, 1, "the update step must run once before the restart");
+			assert.equal(ran[0]!.cmd, "npm");
+			assert.equal(ran[0]!.cwd, managedRoot, "host-managed npm root must be targeted via cwd");
+			assert.ok(!ran[0]!.args.includes("-g"), "host-managed root must never run a global -g install");
+			assert.ok(ran[0]!.args.includes("--legacy-peer-deps"), "managed npm install must pass --legacy-peer-deps");
 			assert.deepEqual(
 				killed,
 				[walkedPort],
@@ -391,15 +420,20 @@ test("command spec: /freeflow update kills the process on the attached proxy por
 
 test("command spec: /freeflow update restarts on getClientPort() with no walked port", async () => {
 	const killed: number[] = [];
+	let bumpInstalledVersion: ((v: string) => void) | null = null;
 	await withDeterministicUpdateEnv(
 		{
-			runUpdateStep: () => Promise.resolve(0),
+			runUpdateStep: () => {
+				bumpInstalledVersion?.("99.0.0");
+				return Promise.resolve(0);
+			},
 			killAttachedPort: (port) => {
 				killed.push(port);
 				return Promise.resolve(true);
 			},
 		},
-		async () => {
+		async ({ writeInstalledVersion }) => {
+			bumpInstalledVersion = writeInstalledVersion;
 			const spec = createCommandSpec(mockApi);
 			const { ctx } = createMockContext();
 
@@ -409,6 +443,78 @@ test("command spec: /freeflow update restarts on getClientPort() with no walked 
 				killed,
 				[getClientPort() || PORT],
 				"the default restart target is the attached client port, else the base port",
+			);
+		},
+	);
+});
+
+test("command spec: /freeflow update fails loudly and skips restart when the loaded tree stays on the old version (issue #144)", async () => {
+	const killed: number[] = [];
+	await withDeterministicUpdateEnv(
+		{
+			// Simulates a split install: command exits 0 but does NOT update packageRoot/package.json.
+			runUpdateStep: () => Promise.resolve(0),
+			resolveAttachedPort: () => PORT + 1,
+			killAttachedPort: (port) => {
+				killed.push(port);
+				return Promise.resolve(true);
+			},
+		},
+		async ({ packageRoot }) => {
+			const spec = createCommandSpec(mockApi);
+			const { ctx, notifications } = createMockContext();
+
+			await spec.handler("update", ctx);
+
+			assert.deepEqual(killed, [], "daemon must not restart when the loaded copy did not advance");
+			assert.equal(
+				notifications.some((n) => n.message.includes("restarted proxy daemon")),
+				false,
+				mustNotClaimSuccess(notifications),
+			);
+			assert.ok(
+				notifications.some(
+					(n) =>
+						n.type === "warning" &&
+						n.message.includes(packageRoot) &&
+						n.message.includes("1.48.0"),
+				),
+				"warning must name the loaded path and the version still on disk",
+			);
+		},
+	);
+});
+
+function mustNotClaimSuccess(notifications: Array<{ message: string; type?: string }>): string {
+	return `must not claim restart success on an unchanged install, got: ${JSON.stringify(notifications)}`;
+}
+
+test("command spec: /freeflow update skips installing over a git checkout", async () => {
+	const killed: number[] = [];
+	let stepCalled = false;
+	await withDeterministicUpdateEnv(
+		{
+			withGitDir: true,
+			runUpdateStep: () => {
+				stepCalled = true;
+				return Promise.resolve(0);
+			},
+			killAttachedPort: (port) => {
+				killed.push(port);
+				return Promise.resolve(true);
+			},
+		},
+		async () => {
+			const spec = createCommandSpec(mockApi);
+			const { ctx, notifications } = createMockContext();
+
+			await spec.handler("update", ctx);
+
+			assert.equal(stepCalled, false, "must never run an updater against a .git checkout");
+			assert.deepEqual(killed, [], "must not restart daemon for a skipped git checkout");
+			assert.ok(
+				notifications.some((n) => n.message.includes("git pull")),
+				"must direct git checkouts to git pull",
 			);
 		},
 	);

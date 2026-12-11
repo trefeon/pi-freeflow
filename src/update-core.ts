@@ -11,7 +11,7 @@
 
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -152,16 +152,50 @@ function comparePrereleaseIds(a: (number | string)[], b: (number | string)[]): n
 }
 
 /**
+ * Resolve the root directory of the installed package that loaded this module.
+ */
+export function resolveInstalledPackageRoot(): string {
+ return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+}
+
+/**
+ * True when the loaded package root or its extension entrypoint is a symlink
+ * (e.g. `omp plugin link`), so updaters must never overwrite it.
+ */
+export function isLinkedPackageRoot(packageRoot = resolveInstalledPackageRoot()): boolean {
+ try {
+  // lstat (never stat): a link is what we are looking for, not its target.
+  if (lstatSync(packageRoot).isSymbolicLink()) return true;
+  const entry = path.join(packageRoot, "extensions", "index.ts");
+  return lstatSync(entry).isSymbolicLink();
+ } catch {
+  return false;
+ }
+}
+
+/**
+ * True when `packageRoot` is a git checkout (directory or worktree `.git`).
+ * Updaters must never unpack or install over a git working tree.
+ */
+export function isGitCheckout(packageRoot = resolveInstalledPackageRoot()): boolean {
+ try {
+  return existsSync(path.join(packageRoot, ".git"));
+ } catch {
+  return false;
+ }
+}
+
+/**
  * Read the local package version from package.json.
  * Shared by the background update check and the /freeflow update|status commands.
  * Returns null when the version cannot be read (missing/unparseable
  * package.json) so callers skip the comparison instead of ordering "0.0.0"
  * against the registry.
  */
-export function getLocalVersion(): string | null {
+export function getLocalVersion(packageRoot?: string): string | null {
  try {
-  const thisDir = path.dirname(fileURLToPath(import.meta.url));
-  const pkgPath = path.join(thisDir, "..", "package.json");
+  const root = packageRoot ?? resolveInstalledPackageRoot();
+  const pkgPath = path.join(root, "package.json");
   const raw = readFileSync(pkgPath, "utf8");
   const pkg = JSON.parse(raw) as { version?: string };
   if (typeof pkg.version === "string" && pkg.version.trim().length > 0) {
@@ -240,13 +274,21 @@ export async function fetchLatestVersion(): Promise<string | null> {
  }
 }
 
-interface UpdateStepOptions {
+export interface UpdateStepOptions {
  /** Hard ceiling for the whole step; the process tree is killed when it fires. */
  timeoutMs?: number;
+ /** Working directory for the child process. */
+ cwd?: string;
  /** One progress line from the child's stdout/stderr (trimmed, non-empty). */
  onOutput?: (line: string) => void;
  /** Timeout or spawn failure — never a non-zero exit, which is a normal outcome. */
  onWarning?: (message: string) => void;
+}
+
+function quoteWindowsShellArg(arg: string): string {
+ if (arg.length === 0) return '""';
+ if (!/[\s"&|<>^()]/.test(arg)) return arg;
+ return `"${arg.replace(/"/g, '\\"')}"`;
 }
 
 const DEFAULT_STEP_TIMEOUT_MS = 120_000;
@@ -323,13 +365,22 @@ export function runUpdateStep(
   }
  };
  try {
-  const child = spawn(cmd, args, {
-   shell: process.platform === "win32",
-   stdio: "pipe",
-   windowsHide: true,
-   // POSIX: own process group so the timeout can kill the whole tree.
-   detached: process.platform !== "win32",
-  });
+  const child =
+   process.platform === "win32"
+    ? spawn([quoteWindowsShellArg(cmd), ...args.map(quoteWindowsShellArg)].join(" "), {
+       shell: true,
+       cwd: opts.cwd,
+       stdio: "pipe",
+       windowsHide: true,
+      })
+    : spawn(cmd, args, {
+       shell: false,
+       cwd: opts.cwd,
+       stdio: "pipe",
+       windowsHide: true,
+       // POSIX: own process group so the timeout can kill the whole tree.
+       detached: true,
+      });
   timer = setTimeout(() => {
    opts.onWarning?.(`spawn ${cmd} timed out after ${timeoutMs}ms — killed`);
    killProcessTree(child);

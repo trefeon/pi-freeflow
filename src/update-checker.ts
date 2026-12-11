@@ -1,12 +1,17 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { UPDATE_CACHE_FILE, UPDATE_CHECK_TTL_MS } from "./config.ts";
 import { logInfo } from "./logger.ts";
 import { logWarn } from "./logger.ts";
 import { getActiveRelayState, getStatusUi } from "./relay-state.ts";
 import type { ExtensionUIContext } from "./types.ts";
-import { SEMVER_PATTERN, compareVersions, fetchLatestVersion, getLocalVersion } from "./update-core.ts";
+import {
+ SEMVER_PATTERN,
+ compareVersions,
+ fetchLatestVersion,
+ getLocalVersion,
+ isLinkedPackageRoot,
+} from "./update-core.ts";
 import { performAutoUpdate } from "./updater.ts";
 
 interface UpdateCacheData {
@@ -26,16 +31,7 @@ interface UpdateCacheData {
  * `packageRoot` is for tests; production derives it from this module's path.
  */
 export function isLinkedInstall(packageRoot?: string): boolean {
- try {
-  const root =
-   packageRoot ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-  // lstat (never stat): a link is what we are looking for, not its target.
-  if (lstatSync(root).isSymbolicLink()) return true;
-  const entry = path.join(root, "extensions", "index.ts");
-  return lstatSync(entry).isSymbolicLink();
- } catch {
-  return false;
- }
+ return isLinkedPackageRoot(packageRoot);
 }
 
 export function getCachedUpdate(): UpdateCacheData | null {
@@ -110,7 +106,20 @@ export function checkForUpdateInBackground(ui?: ExtensionUIContext | null): void
         logInfo(msg);
         const targetUi = ui ?? getStatusUi();
         if (targetUi?.notify) targetUi.notify(msg, "info");
-       });
+       })
+        .then((res) => {
+         if (!res.ok && res.error) {
+          logWarn(`pi-freeflow auto-update failed: ${res.error}`);
+          const targetUi = ui ?? getStatusUi();
+          if (targetUi?.notify) targetUi.notify(`pi-freeflow auto-update failed: ${res.error}`, "warning");
+         }
+        })
+        .catch((err: unknown) => {
+         const msg = err instanceof Error ? err.message : String(err);
+         logWarn(`pi-freeflow auto-update failed: ${msg}`);
+         const targetUi = ui ?? getStatusUi();
+         if (targetUi?.notify) targetUi.notify(`pi-freeflow auto-update failed: ${msg}`, "warning");
+        });
        return;
       }
       try {
