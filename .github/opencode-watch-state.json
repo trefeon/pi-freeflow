@@ -3,7 +3,7 @@
   "fileShas": {
     "identifier.ts": "77fc45a0401f03877521a6219e9691377e882a628826cc1489d51bc389c2f2fc",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
-    "zen.mdx": "7e2294f3f6f25af3089065232f295932d3746b74933ea0487176870a3407b666"
+    "zen.mdx": "25494abd36d76c361d350dcc3a278d9c595433237f2c2c441a83e8d939d571b7"
   },
   "freeModels": [
     "big-pickle",
@@ -19,5 +19,5 @@
     "seaglass-alpha-free",
     "subq-savant-1.4-free"
   ],
-  "lastChecked": "2026-12-11T18:04:18.326Z"
+  "lastChecked": "2026-12-11T20:36:33.583Z"
 }
