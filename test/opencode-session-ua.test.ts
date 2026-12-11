@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { rmSync } from "node:fs";
@@ -59,15 +58,20 @@ test("stableOpenCodeSessionId is deterministic across now values and well-formed
 	assert.notEqual(a, c);
 });
 
-test("stableOpenCodeSessionId pins counter at 1 in the time field", () => {
+test("stableOpenCodeSessionId encodes the real descending timestamp from now (not a hash)", () => {
 	_resetStableSessionCacheForTest();
-	const id = stableOpenCodeSessionId("counter-pin-check");
-	const timeHex = id.slice(4, 16);
-	const digest = createHash("sha256").update("pi-freeflow\0counter-pin-check").digest();
-	let time48 = 0n;
-	for (let i = 0; i < 6; i++) time48 = (time48 << 8n) | BigInt(digest[i]!);
-	const expected = ((~(time48 * 0x1000n + 1n)) & ((1n << 48n) - 1n)).toString(16).padStart(12, "0");
-	assert.equal(timeHex, expected);
+	const ts = Date.UTC(2026, 11, 11, 12, 0, 0);
+	const id = stableOpenCodeSessionId("550e8400-e29b-41d4-a716-446655440000", ts);
+	assert.match(id, SES_RE);
+	const encoded = BigInt(`0x${id.slice(4, 16)}`);
+	const mask = (1n << 48n) - 1n;
+	const decoded = (~encoded) & mask;
+	const expectedBase = (BigInt(ts) * 0x1000n) & mask;
+	const counter = decoded - expectedBase;
+	assert.ok(
+		counter >= 1n && counter <= 0xfffn,
+		`embedded descending timestamp must match ts=${ts} with a small counter, got counter=${counter}`,
+	);
 });
 
 test("stableOpenCodeSessionId empty key allocates a fresh valid id", () => {

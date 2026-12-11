@@ -324,36 +324,27 @@ export function buildOpenCodeUserAgent(version: string, opts?: { channel?: strin
 const STABLE_SESSION_RE = /^ses_[0-9a-f]{12}[0-9A-Za-z]{13,14}$/;
 const STABLE_SESSION_CAP = 1000;
 const stableSessionCache = new Map<string, string>();
-/** Bumped per conversation key when a rejected id is dropped, so the next mint
- * differs from the flagged one while staying canonical and stable. */
-const sessionGeneration = new Map<string, number>();
-const TIME48_MASK = (1n << 48n) - 1n;
 
 /**
  * Stable per-conversation session id. A valid `ses_*` key passes through
- * verbatim; "" allocates a fresh random id; anything else maps deterministically
- * via sha256("pi-freeflow\\0" + key): 48-bit time field from the digest with the
- * descending counter pinned at 1, plus 14 base62 chars from later digest bytes.
- * Results are memoized in an LRU (cap 1000, hit moves to back); `now` is accepted
- * for signature compatibility and ignored so the same key always maps the same.
+ * verbatim; "" allocates a fresh descending-timestamp id; anything else mints
+ * a real descending-timestamp id via `createOpenCodeSessionId(now)` and
+ * memoizes it in an LRU (cap 1000, hit moves to back). Hashing keys into the
+ * 48-bit time prefix decodes to bogus ~1970 timestamps that Zen refuses with
+ * HTTP 429; memoizing a real id keeps conversations stable while staying in
+ * the live timestamp window, and `dropRejectedOpenCodeSession` evicts the
+ * entry so the next mint rotates to a fresh id.
  */
 export function stableOpenCodeSessionId(key: string, now = Date.now()): string {
- void now;
  if (STABLE_SESSION_RE.test(key)) return key;
- if (key === "") return createOpenCodeSessionId();
+ if (key === "") return createOpenCodeSessionId(now);
  const hit = stableSessionCache.get(key);
  if (hit !== undefined) {
   stableSessionCache.delete(key);
   stableSessionCache.set(key, hit);
   return hit;
  }
- const gen = sessionGeneration.get(key) ?? 0;
- const digest = createHash("sha256").update(gen === 0 ? `pi-freeflow\0${key}` : `pi-freeflow\0${key}\0${gen}`).digest();
- const time48 = (BigInt(digest[0]!) << 40n) | (BigInt(digest[1]!) << 32n) | (BigInt(digest[2]!) << 24n) | (BigInt(digest[3]!) << 16n) | (BigInt(digest[4]!) << 8n) | BigInt(digest[5]!);
- const time = ((~(time48 * 0x1000n + 1n)) & TIME48_MASK).toString(16).padStart(12, "0");
- let rand = "";
- for (let i = 0; i < 14; i++) rand += ID_CHARS[digest[(6 + i) % digest.length]! % 62];
- const id = `ses_${time}${rand}`;
+ const id = createOpenCodeSessionId(now);
  stableSessionCache.set(key, id);
  if (stableSessionCache.size > STABLE_SESSION_CAP) {
   const oldest = stableSessionCache.keys().next();
@@ -362,8 +353,8 @@ export function stableOpenCodeSessionId(key: string, now = Date.now()): string {
  return id;
 }
 /**
- * Drop a rejected session id by VALUE and bump every conversation key that
- * mapped to it, so the next mint is a fresh canonical id (9router #5559).
+ * Drop a rejected session id by VALUE so every conversation key that mapped
+ * to it mints a fresh descending-timestamp id on its next turn (9router #5559).
  * Caller-supplied native `ses_*` ids are never cached and never touched.
  */
 export function dropRejectedOpenCodeSession(sessionId: string): boolean {
@@ -371,14 +362,13 @@ export function dropRejectedOpenCodeSession(sessionId: string): boolean {
  for (const [key, id] of stableSessionCache) {
   if (id !== sessionId) continue;
   stableSessionCache.delete(key);
-  sessionGeneration.set(key, (sessionGeneration.get(key) ?? 0) + 1);
   dropped = true;
  }
  return dropped;
 }
 
 /** Test-only: clear the stable session memo. */
-export function _resetStableSessionCacheForTest(): void { stableSessionCache.clear(); sessionGeneration.clear(); }
+export function _resetStableSessionCacheForTest(): void { stableSessionCache.clear(); }
 
 /** Test-only: current stable session memo size (proves the LRU cap). */
 export function _stableSessionCacheSizeForTest(): number { return stableSessionCache.size; }
@@ -427,8 +417,8 @@ export function createOpenCodeId(descending: boolean, timestamp = Date.now()): s
 // (`schema.make("ses_" + descending())` in packages/schema/src/session-id.ts).
 // The identifier generator is unchanged, so this call is still byte-for-byte
 // equivalent: `ses_` + 12 hex timestamp chars + 14 base62 random chars.
-export function createOpenCodeSessionId(): string {
- return `ses_${createOpenCodeId(true)}`;
+export function createOpenCodeSessionId(timestamp = Date.now()): string {
+ return `ses_${createOpenCodeId(true, timestamp)}`;
 }
 
 export function createOpenCodeRequestId(): string {
@@ -462,8 +452,9 @@ export function resolveOpenCodeProjectLive(cwd?: string): string {
  * are gated to non-opencode lanes only (see sanitizeHeaders callers).
  *
  * @param sessionKey conversation-scoped key reused within a run
- *   (stableOpenCodeSessionId maps it deterministically; a valid ses_* passes
- *   through verbatim). Omitted/empty allocates a fresh id for this call.
+ *   (stableOpenCodeSessionId memoizes a real descending-timestamp id per key;
+ *   a valid ses_* passes through verbatim). Omitted/empty allocates a fresh id
+ *   for this call.
  * @param cwd working directory for the project header; omitted → `global`
  *   unless PI_FREEFLOW_OPENCODE_PROJECT=cwd supplies one through
  *   PI_FREEFLOW_OPENCODE_CWD.
