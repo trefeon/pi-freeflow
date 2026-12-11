@@ -54,7 +54,7 @@
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
     "@types/node": "^22.13.9",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.6.0",
     "typescript": "^7.0.2",
     "vitepress": "^1.6.4"
   },
