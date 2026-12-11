@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.49.1
+
+### Patch Changes
+
+- 13ae998: Fixed `/freeflow update` and automatic background updates so they update the directory the host actually loaded instead of always installing to the global package prefix. Updates now handle global installs, host-managed plugin directories, and unpacked release directories, skip linked installs and git repositories safely, and verify the updated version on disk before restarting the proxy daemon or reporting success.
+- 0b4ab46: Fixed OpenCode Zen free-tier requests being rejected with HTTP 429 when the host supplies a conversation key. Conversation session IDs now carry a valid current timestamp while remaining stable across turns and rotating cleanly if a session is rejected.
+- 4f68db5: Retired two OpenCode Zen free models that upstream deprecated (`beam-free` and `flint-40b-free`) and removed their short aliases (`beam`, `flint`). The bundled baseline is now 28 verified free models (7 OpenCode Zen, 12 KiloCode, 1 Cline, 8 OVHcloud), with new live Zen and Kilo free models discovered automatically.
+
 ## 1.49.0
 
 ### Minor Changes
