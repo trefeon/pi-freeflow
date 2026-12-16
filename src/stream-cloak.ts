@@ -571,6 +571,15 @@ export function rewriteChatBlock(
   }
   const delta = c.delta;
   if (!delta || typeof delta !== "object" || Array.isArray(delta)) {
+   if (c.finish_reason) {
+    const syntheticDelta: Record<string, unknown> = {};
+    const flushedKeys = new Set<string>();
+    const flushedEntries = new Set<Record<string, unknown>>();
+    if (flushChatTerminalToolCalls(syntheticDelta, state, cloak, flushedKeys, flushedEntries)) {
+     c.delta = syntheticDelta;
+     changed = true;
+    }
+   }
    if (c.finish_reason || c.text || c.logprobs) allDeltasEmpty = false;
    continue;
   }
