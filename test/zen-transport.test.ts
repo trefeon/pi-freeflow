@@ -40,16 +40,50 @@ function writeScript(dir: string, name: string, body: string): string {
 	return file;
 }
 
-describe("zen transport detection (default OFF)", () => {
-	it("flag unset resolves node without spawning", () => {
+describe("zen transport detection (auto Bun when present, node opt-out)", () => {
+	it("flag unset auto-selects bun-sidecar when bun >= 1.1 is available", () => {
 		delete process.env[ZEN_TRANSPORT_ENV];
 		const counter = { calls: 0 };
-		const status = resolveZenTransport({ bunPath: "/fake/bun", spawnImpl: stubSpawn("1.2.5\n", counter) });
+		const status = resolveZenTransport({ bunPath: "/fake/bun", spawnImpl: stubSpawn("1.4.4\n", counter) });
+		assert.equal(status.mode, "bun-sidecar");
+		assert.equal(status.bunVersion, "1.4.4");
+		assert.equal(status.bunPath, "/fake/bun");
+		assert.equal(status.reason, "auto-bun-sidecar");
+		assert.equal(counter.calls, 1);
+	});
+
+	it("flag=node forces node without spawning", () => {
+		process.env[ZEN_TRANSPORT_ENV] = "node";
+		const counter = { calls: 0 };
+		const status = resolveZenTransport({ bunPath: "/fake/bun", spawnImpl: stubSpawn("1.4.4\n", counter) });
 		assert.equal(status.mode, "node");
 		assert.equal(status.bunVersion, null);
 		assert.equal(status.bunPath, null);
-		assert.equal(status.reason, "transport-flag-off");
-		assert.equal(counter.calls, 0, "default path must never probe");
+		assert.equal(status.reason, "transport-flag-node");
+		assert.equal(counter.calls, 0, "explicit node opt-out must never probe");
+	});
+
+	it("flag unset degrades cleanly to node when bun is absent", () => {
+		delete process.env[ZEN_TRANSPORT_ENV];
+		const counter = { calls: 0 };
+		const status = resolveZenTransport({ bunPath: null, spawnImpl: stubSpawn("1.4.4\n", counter) });
+		assert.equal(status.mode, "node");
+		assert.equal(status.reason, "bun-absent");
+		assert.equal(counter.calls, 0);
+	});
+
+	it("bun-native never uses a standalone host binary (e.g. omp) as bunPath", () => {
+		delete process.env[ZEN_TRANSPORT_ENV];
+		const standalone = resolveZenTransport({ nativeBunVersion: "1.4.4", execPath: "/usr/local/bin/omp", bunPath: null });
+		assert.equal(standalone.mode, "bun-sidecar");
+		assert.equal(standalone.reason, "bun-native");
+		assert.equal(standalone.bunVersion, "1.4.4");
+		assert.equal(standalone.bunPath, null, "compiled host binary must never be spawned as a sidecar");
+
+		const realBun = resolveZenTransport({ nativeBunVersion: "1.4.4", execPath: "/usr/local/bin/bun", bunPath: null });
+		assert.equal(realBun.mode, "bun-sidecar");
+		assert.equal(realBun.reason, "bun-native");
+		assert.equal(realBun.bunPath, "/usr/local/bin/bun");
 	});
 
 	it("unknown flag value stays node", () => {
@@ -518,10 +552,18 @@ describe("isZenTransportEnvMismatch", () => {
 		);
 	});
 
-	it("returns true when client has unset flag and daemon has mode bun-sidecar", () => {
+	it("returns false when client has unset flag (auto) and daemon has mode bun-sidecar", () => {
 		const mismatch = isZenTransportEnvMismatch(
-			{ mode: "bun-sidecar", bunVersion: "1.2.5", reason: "bun-detected" },
+			{ mode: "bun-sidecar", bunVersion: "1.4.4", reason: "auto-bun-sidecar" },
 			undefined,
+		);
+		assert.equal(mismatch, false);
+	});
+
+	it("returns true when client explicitly opts into node while daemon runs bun-sidecar", () => {
+		const mismatch = isZenTransportEnvMismatch(
+			{ mode: "bun-sidecar", bunVersion: "1.4.4", reason: "auto-bun-sidecar" },
+			"node",
 		);
 		assert.equal(mismatch, true);
 	});

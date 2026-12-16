@@ -302,20 +302,17 @@ test("proxy: upstream receives live UA + ses_ headers with stream:true and the f
 		assert.equal(clientRes.status, 200);
 		assert.ok(clientRes.headers["content-type"]?.includes("application/json"), "SSE converted back for non-streaming client");
 
-		// Gate axes on the wire: full UA, session ID, fresh request id, no
-		// affinity, 11 tools, stream with usage accounting.
-		assert.ok(/^opencode\/\d+\.\d+\.\d+ ai-sdk\/provider-utils\/4\.0\.23 runtime\/bun\/1\.4\.4$/.test(upstreamHeaders["user-agent"] ?? ""), `live UA header: ${upstreamHeaders["user-agent"]}`);
+		// Gate axes on the wire (v2.5.1): 4-token UA, session + affinity IDs,
+		// 11 tools, stream with usage accounting.
+		assert.ok(/^opencode\/latest\/\d+\.\d+\.\d+\/cli$/.test(upstreamHeaders["user-agent"] ?? ""), `live UA header: ${upstreamHeaders["user-agent"]}`);
 		assert.ok(
 			/^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/.test(upstreamHeaders["x-opencode-session"] ?? ""),
 			`ses_ header shape: ${upstreamHeaders["x-opencode-session"]}`,
 		);
-		assert.match(
-			upstreamHeaders["x-opencode-request"] ?? "",
-			/^msg_[0-9a-f]{12}[0-9A-Za-z]{14}$/,
-			"live v1 sends a fresh msg_* request id per prepare",
-		);
-		assert.equal(upstreamHeaders["x-session-affinity"], undefined, "no affinity on the opencode lane");
-		assert.equal(upstreamHeaders["x-session-id"], undefined, "no affinity on the opencode lane");
+		assert.equal(upstreamHeaders["x-opencode-session-id"], upstreamHeaders["x-opencode-session"]);
+		assert.equal(upstreamHeaders["x-session-affinity"], upstreamHeaders["x-opencode-session"], "v2.5.1 stamps canonical ses_* affinity");
+		assert.equal(upstreamHeaders["x-session-id"], upstreamHeaders["x-opencode-session"], "v2.5.1 stamps canonical ses_* session id");
+		assert.equal(upstreamHeaders["x-opencode-request"], undefined, "v2.5.1 omits legacy x-opencode-request");
 		assert.equal(upstreamHeaders["x-opencode-project"], "global", "global outside a repo");
 		assert.equal(upstreamHeaders["x-opencode-client"], "cli");
 		const received: unknown = upstreamReceivedBody;

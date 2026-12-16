@@ -55,7 +55,8 @@ test("probeRelay reports ok + latency for a 200 and sends the expected request",
   assert.equal(headers["x-relay-path"], "/inference/v1/models");
   assert.ok(headers["User-Agent"]?.startsWith("opencode/"), "must include opencode User-Agent");
   assert.ok(headers["x-opencode-session"]?.startsWith("ses_"), "must include ses_ OpenCode session");
-  assert.match(headers["x-opencode-request"] ?? "", /^msg_[0-9A-Za-z]{26}$/, "must send a fresh msg_* request id (live lane)");
+  assert.equal(headers["x-session-affinity"], headers["x-opencode-session"], "must send matching ses_* affinity (v2.5.1 live lane)");
+  assert.equal(headers["x-session-id"], headers["x-opencode-session"], "must send matching x-session-id (v2.5.1 live lane)");
   assert.equal(headers["x-opencode-client"], "cli");
   assert.ok(typeof headers["x-opencode-project"] === "string" && headers["x-opencode-project"].length > 0);
  } finally {

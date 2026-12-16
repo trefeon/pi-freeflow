@@ -25,19 +25,20 @@ export const KILO_CHAT_URL = "https://api.kilo.ai/api/gateway/chat/completions";
 export const KILO_RESPONSES_URL = "https://api.kilo.ai/api/gateway/responses";
 export const OPENCODE_API_URL = `${UPSTREAM_OPENCODE}/v1`;
 /**
- * OpenAI-compat Zen lane — the DEFAULT lane for chat completions.
- * Live truth (v1 1.19.4 MITM, SG): the official CLI addresses the free tier
- * here (`POST https://opencode.ai/inference/openai/v1/chat/completions`),
- * not on the plain /v1 chat path. Same gateway, same Bearer public
- * credential, but the path carries the extra `/openai` segment and the body
- * carries `stream_options: { include_usage: true }`.
- * The plain `/inference/v1/chat/completions` path stays as the fallback when
- * the compat lane answers 404/405. Relay probes address the compat lane via
+ * OpenAI-compat Zen lane — the DEFAULT lane for chat completions and responses.
+ * Live truth (opencode v2.5.1 CLI capture + @opencode/ai providers/opencode.ts):
+ * the official CLI addresses the free tier under `/inference/openai/v1/` for
+ * both chat completions and responses (`POST /inference/openai/v1/chat/completions`
+ * and `POST /inference/openai/v1/responses`).
+ * The plain `/inference/v1/*` paths stay as fallbacks when the compat lane
+ * answers 404/405. Relay probes address the compat lane via
  * OPENCODE_OPENAI_COMPAT_PATH (the x-relay-path the workers forward as
  * target + path).
  */
 export const OPENCODE_OPENAI_COMPAT_URL = `${UPSTREAM_OPENCODE}/openai/v1/chat/completions`;
 export const OPENCODE_OPENAI_COMPAT_PATH = "/inference/openai/v1/chat/completions";
+export const OPENCODE_OPENAI_RESPONSES_URL = `${UPSTREAM_OPENCODE}/openai/v1/responses`;
+export const OPENCODE_OPENAI_RESPONSES_PATH = "/inference/openai/v1/responses";
 
 /**
  * Origin (scheme + host) of the OpenCode gateway. UPSTREAM_OPENCODE above is
@@ -48,10 +49,11 @@ export const OPENCODE_OPENAI_COMPAT_PATH = "/inference/openai/v1/chat/completion
 export const OPENCODE_ORIGIN = "https://opencode.ai";
 
 /**
- * Default-lane upstream path for a request path. Chat completions ride
- * the openai-compat lane (live CLI truth); every other path (responses,
- * messages, models) keeps its plain mapping. The plain chat path stays as
- * the fallback when the compat lane answers 404/405.
+ * Default-lane upstream path for a request path. Chat completions and
+ * responses ride the openai-compat lane (live opencode v2.5.1 CLI truth);
+ * other paths (messages, models) keep their plain mapping. The plain
+ * `/inference/v1/*` paths stay as fallbacks when the compat lane answers
+ * 404/405.
  *
  * Accepts EITHER form because production `validatePath` resolves the local
  * `/v1/...` path against the `/inference` base, so `target.pathname` already
@@ -65,6 +67,7 @@ export function zenUpstreamPathFor(localOrUpstreamPathname: string): string {
   ? localOrUpstreamPathname.slice("/inference".length)
   : localOrUpstreamPathname;
  if (local === "/v1/chat/completions") return OPENCODE_OPENAI_COMPAT_PATH;
+ if (local === "/v1/responses") return OPENCODE_OPENAI_RESPONSES_PATH;
  if (local.startsWith("/v1/")) return `/inference${local}`;
  return localOrUpstreamPathname;
 }
@@ -143,15 +146,12 @@ export const MAX_BODY_BYTES = 32 * 1024 * 1024;
 /** Default timeout for upstream headers while proxying a request. */
 export const UPSTREAM_HEADER_TIMEOUT_MS = 300_000;
 
-// ── Zen transport (opt-in Bun sidecar) ─────────────────────────────────
-// PI_FREEFLOW_ZEN_TRANSPORT selects the TLS stack that originates the Zen
-// direct-leg connection. Unset (or anything but "bun-sidecar") keeps the
-// Node fetch path, byte-identical to today. Set exactly "bun-sidecar" to
-// route the Zen direct leg through src/zen-sidecar.ts (Bun.fetch native
-// stack) with automatic degrade to Node fetch when bun is absent, too old,
-// or the sidecar fails. Zen relay legs are skipped while the sidecar is
-// active (a relay would re-originate the connection and forfeit the
-// sidecar's fingerprint); non-Zen lanes never use the sidecar.
+// ── Zen transport (Bun native / auto Bun sidecar) ──────────────────────
+// PI_FREEFLOW_ZEN_TRANSPORT selects the TLS stack that originates Zen
+// connections. Default (unset or "auto") uses Bun natively when running under
+// Bun, or auto-routes Zen through src/zen-sidecar.ts when Bun >= 1.1 is
+// installed on PATH (degrading cleanly to Node fetch when Bun is absent).
+// Set "bun-sidecar" to force the sidecar probe, or "node" to force Node fetch.
 export const ZEN_TRANSPORT_ENV = "PI_FREEFLOW_ZEN_TRANSPORT";
 /** Timeout for refreshing either upstream catalog. */
 export const CATALOG_REFRESH_TIMEOUT_MS = 10_000;

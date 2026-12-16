@@ -255,7 +255,7 @@ test("enforceOpencodeFingerprint: the env block lands in the last system message
 	enforceOpencodeFingerprint(body, "/v1/chat/completions");
 	const messages = body.messages as Array<{ role: string; content: string }>;
 	assert.equal(messages[0].content, "first", "earlier system prompts stay untouched");
-	assert.match(messages[1].content, /^second\n\n<env>\n  Working directory: [^\n]+\n  Workspace root: [^\n]+\n  Is git: [^\n]+\n  Platform: [^\n]+\n  Today's date: \d{4}-\d{2}-\d{2}\n<\/env>$/);
+	assert.match(messages[1].content, /^second\n\n<env>\n  Working directory: [^\n]+\n  Workspace root folder: [^\n]+\n  Is directory a git repo: [^\n]+\n  Platform: [^\n]+\n  Today's date: \d{4}-\d{2}-\d{2}\n<\/env>$/);
 });
 
 test("enforceOpencodeFingerprint: a tool-less chat body gains a system message for the block", () => {
@@ -328,7 +328,7 @@ test("enforceOpencodeFingerprint: the env block reaches the responses and messag
 
 	const messagesString: Record<string, unknown> = { model: "m", system: "You are Claude." };
 	enforceOpencodeFingerprint(messagesString, "/v1/messages");
-	assert.match(messagesString.system as string, /^You are Claude\.\n\n<env>\n  Working directory: [^\n]+\n  Workspace root: [^\n]+\n  Is git: [^\n]+\n  Platform: [^\n]+\n  Today's date: \d{4}-\d{2}-\d{2}\n<\/env>$/);
+	assert.match(messagesString.system as string, /^You are Claude\.\n\n<env>\n  Working directory: [^\n]+\n  Workspace root folder: [^\n]+\n  Is directory a git repo: [^\n]+\n  Platform: [^\n]+\n  Today's date: \d{4}-\d{2}-\d{2}\n<\/env>$/);
 
 	const messagesBlocks: Record<string, unknown> = {
 		model: "m",

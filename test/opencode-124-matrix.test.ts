@@ -54,34 +54,38 @@ function envBlocksIn(body: Record<string, unknown>): number {
 	return matches === null ? 0 : matches.length;
 }
 
-test("default UA stays 3-token byte-identical", () => {
+test("default UA emits v2.5.1 4-token shape; 1.x pins keep legacy v1 shape", () => {
 	const saved = saveEnv();
 	try {
 		isolateDefault();
 		const ua = getOpenCodeUserAgent();
-		assert.match(ua, /^opencode\/\d+\.\d+\.\d+ ai-sdk\/provider-utils\/4\.0\.23 runtime\/bun\/1\.4\.4$/);
-		assert.doesNotMatch(ua, /\/latest\//);
-		assert.equal(buildOpenCodeUserAgent("1.19.4"), `opencode/1.19.4 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4`);
-		assert.equal(buildOpenCodeUserAgent(OPENCODE_VERSION_FALLBACK), `opencode/${OPENCODE_VERSION_FALLBACK} ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4`);
+		assert.match(ua, /^opencode\/latest\/\d+\.\d+\.\d+\/cli$/);
+		assert.doesNotMatch(ua, /ai-sdk\/provider-utils/);
+		assert.equal(buildOpenCodeUserAgent("1.19.4"), "opencode/1.19.4 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4");
+		assert.equal(buildOpenCodeUserAgent(OPENCODE_VERSION_FALLBACK), `opencode/latest/${OPENCODE_VERSION_FALLBACK}/cli`);
 	} finally {
 		restoreEnv(saved);
 	}
 });
 
-test("4-token builder and UA_V2 opt-in emit latest/cli shape", () => {
+test("4-token builder and UA_V2 override emit channel/version/client shape", () => {
 	const saved = saveEnv();
 	try {
 		isolateDefault();
 		assert.equal(
-			buildOpenCodeUserAgent("2.2.0", { channel: "latest", client: "cli" }),
-			"opencode/latest/2.2.0/cli ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4",
+			buildOpenCodeUserAgent("2.5.1", { channel: "latest", client: "cli" }),
+			"opencode/latest/2.5.1/cli",
+		);
+		assert.equal(
+			buildOpenCodeUserAgent("2.5.1", { channel: "beta", client: "desktop" }),
+			"opencode/beta/2.5.1/desktop",
 		);
 		process.env[UA_V2] = "1";
 		const ua = getOpenCodeUserAgent();
-		assert.match(ua, /^opencode\/latest\/\d+\.\d+\.\d+\/cli ai-sdk\/provider-utils\/4\.0\.23 runtime\/bun\/1\.4\.4$/);
-		process.env[UA_V2] = " 1 ";
-		const padded = getOpenCodeUserAgent();
-		assert.match(padded, /^opencode\/latest\/\d+\.\d+\.\d+\/cli ai-sdk\/provider-utils\/4\.0\.23 runtime\/bun\/1\.4\.4$/);
+		assert.match(ua, /^opencode\/latest\/\d+\.\d+\.\d+\/cli$/);
+		process.env[UA_V2] = " beta / desktop ";
+		const custom = getOpenCodeUserAgent();
+		assert.match(custom, /^opencode\/beta\/\d+\.\d+\.\d+\/desktop$/);
 	} finally {
 		restoreEnv(saved);
 	}

@@ -206,10 +206,9 @@ const EXTRA_HEADER_DENY = new Set([
 
 /**
  * Sanitize and inject standard headers before forwarding request to upstream.
- * Affinity headers (x-session-affinity / x-session-id) are NEVER forwarded on
- * the opencode lane — opencodeHeaders() no longer emits them, and any client
- * copy is stripped here. Non-opencode lanes that need affinity set it
- * themselves after calling this helper.
+ * Incoming caller affinity and x-opencode-* headers are always stripped first
+ * so raw caller UUIDs or stale pins never leak upstream; opencodeHeaders()
+ * then stamps the canonical v2.5.1 session/affinity roster.
  */
 export function sanitizeHeaders(
  incoming: http.IncomingHttpHeaders,
@@ -256,9 +255,8 @@ export function sanitizeHeaders(
  // duplicate (case-differing) User-Agent pair — upstream resets connections
  // that send two conflicting User-Agent headers.
  delete sanitized["user-agent"];
- // A client copy of the affinity pair must never ride the opencode lane
- // (upstream treats it as a non-OpenCode signal); non-opencode lanes set
- // their own affinity downstream of this helper.
+ // Strip any caller-supplied affinity headers so raw host UUIDs never ride
+ // upstream; opencodeHeaders() stamps the canonical ses_* id below.
  delete sanitized["x-session-affinity"];
  delete sanitized["x-session-id"];
  // The client's working-directory header is PII that must never leave the
@@ -1245,11 +1243,13 @@ export function startProxy(
       res.on("close", onClientClose);
       req.on("error", onReqError);
       try {
-       // Opt-in Bun sidecar: same bytes, Bun-originated TLS. Any failure
-       // degrades to the Node fetch below — still the direct leg
-       // (servedIssuer null, no relay mark, no gate-prime beyond the
-       // existing direct-only rule).
-       if (zenTransport.mode === "bun-sidecar" && zenTransport.bunPath !== null) {
+       // Native Bun daemon: in-process fetch() already originates Bun TLS,
+       // so skip spawning a redundant sidecar child on the direct leg.
+       if (zenTransport.mode === "bun-sidecar" && zenTransport.reason === "bun-native") {
+        directLegLabel = "zen-direct-bun";
+       } else if (zenTransport.mode === "bun-sidecar" && zenTransport.bunPath !== null) {
+        // Bun sidecar (from Node daemon): same bytes, Bun-originated TLS. Any
+        // failure degrades to Node fetch below — still the direct leg.
         try {
          const via = await fetchZenDirectViaSidecar(
           href,
@@ -1283,7 +1283,8 @@ export function startProxy(
      };
 
      try {
-      let upstreamRes = await sendDirect(directBodyForUpstream);
+      let activeHref = directHref;
+      let upstreamRes = await sendDirect(directBodyForUpstream, activeHref);
       // Plain-path fallback: the compat lane is the default, but when the
       // gateway answers 404/405 there the plain lane may still serve.
       if (
@@ -1292,7 +1293,8 @@ export function startProxy(
       ) {
        try { await upstreamRes.body?.cancel(); } catch { }
        log("info", `compat lane ${upstreamRes.status} — falling back to plain ${target.pathname}`, { status: upstreamRes.status, model: parsedBody?.model, path: target.pathname }, reqId);
-       upstreamRes = await sendDirect(directBodyForUpstream, directFallbackHref);
+       activeHref = directFallbackHref;
+       upstreamRes = await sendDirect(directBodyForUpstream, activeHref);
       }
       // Version-drift auto-repair: a stale pinned UA can age out server-side
       // (426, or a 400/403 naming the client version — never the FreeTier
@@ -1313,7 +1315,7 @@ export function startProxy(
          try { await upstreamRes.body?.cancel(); } catch { }
          Object.assign(fwd, sanitizeHeaders(req.headers, target.hostname, sessionKey ?? undefined));
          fwd["connection"] = "keep-alive";
-         upstreamRes = await sendDirect(directBodyForUpstream);
+         upstreamRes = await sendDirect(directBodyForUpstream, activeHref);
         }
        }
       }
@@ -1321,7 +1323,7 @@ export function startProxy(
        upstreamRes = await retryWithoutReasoningEncryption(
         upstreamRes,
         directBody,
-        sendDirect,
+        (payload) => sendDirect(payload, activeHref),
         reqId,
         directConversationKey,
        );

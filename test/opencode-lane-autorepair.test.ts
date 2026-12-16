@@ -24,16 +24,16 @@ import { getRelayHealth, resetAllRelayHealth, setActiveRelayState } from "../src
 import type { RelayState } from "../src/types.ts";
 import { withIsolatedRelayFiles } from "./_sandbox-helpers.ts";
 
-const FULL_UA_RE = /^opencode\/\d+\.\d+\.\d+ ai-sdk\/provider-utils\/4\.0\.23 runtime\/bun\/1\.4\.4$/;
+const FULL_UA_RE = /^opencode\/latest\/\d+\.\d+\.\d+\/cli$/;
 const SES_RE = /^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/;
-const MSG_RE = /^msg_[0-9a-f]{12}[0-9A-Za-z]{14}$/;
 
 const LIVE_KEYS = [
 	"x-opencode-client",
 	"x-opencode-project",
 	"x-opencode-session",
 	"x-opencode-session-id",
-	"x-opencode-request",
+	"x-session-affinity",
+	"x-session-id",
 ];
 
 test("lane repair: stale UA, stale x-opencode-*, affinity, and caller auth are all repaired", () => {
@@ -63,19 +63,21 @@ test("lane repair: stale UA, stale x-opencode-*, affinity, and caller auth are a
 	assert.equal(fwd["x-opencode-foo"], undefined, "unknown x-opencode-* never rides");
 	assert.equal(fwd["x-opencode-version"], undefined, "stale version pin never rides");
 	assert.equal(fwd["x-opencode-channel"], undefined, "stale channel pin never rides");
-	assert.equal(fwd["x-session-affinity"], undefined, "affinity never rides the opencode lane");
-	assert.equal(fwd["x-session-id"], undefined, "affinity id never rides the opencode lane");
 	assert.match(fwd["x-opencode-session"] ?? "", SES_RE);
-	assert.match(fwd["x-opencode-request"] ?? "", MSG_RE);
+	assert.equal(fwd["x-opencode-session-id"], fwd["x-opencode-session"]);
+	assert.equal(fwd["x-session-affinity"], fwd["x-opencode-session"], "caller affinity replaced by canonical ses_*");
+	assert.equal(fwd["x-session-id"], fwd["x-opencode-session"], "caller session id replaced by canonical ses_*");
+	assert.equal(fwd["x-opencode-request"], undefined, "v2.5.1 omits legacy x-opencode-request");
 	assert.equal(fwd["content-type"], "application/json", "allowlisted headers survive");
 });
 
-test("lane repair: session is stable per conversation, request is fresh per call", () => {
+test("lane repair: session and affinity are stable per conversation, isolated across conversations", () => {
 	const first = sanitizeHeaders({ "content-type": "application/json" }, "opencode.ai", "convo-A");
 	const second = sanitizeHeaders({ "content-type": "application/json" }, "opencode.ai", "convo-A");
 	const other = sanitizeHeaders({ "content-type": "application/json" }, "opencode.ai", "convo-B");
 	assert.equal(first["x-opencode-session"], second["x-opencode-session"], "same conversation keeps its session");
-	assert.notEqual(first["x-opencode-request"], second["x-opencode-request"], "every call mints a fresh request id");
+	assert.equal(first["x-session-affinity"], first["x-opencode-session"], "affinity matches session");
+	assert.equal(first["x-session-id"], first["x-opencode-session"], "x-session-id matches session");
 	assert.notEqual(first["x-opencode-session"], other["x-opencode-session"], "conversations never share a session");
 });
 
@@ -151,7 +153,9 @@ test("lane repair: compat path is the default and a fixed point", () => {
 		"/inference/openai/v1/chat/completions",
 		"already-compat passes through unchanged",
 	);
-	assert.equal(zenUpstreamPathFor("/v1/responses"), "/inference/v1/responses", "non-chat lanes keep the plain mapping");
+	assert.equal(zenUpstreamPathFor("/v1/responses"), "/inference/openai/v1/responses", "responses rides the openai-compat lane in v2.5.1");
+	assert.equal(zenUpstreamPathFor("/inference/openai/v1/responses"), "/inference/openai/v1/responses", "responses compat path is idempotent");
+	assert.equal(zenUpstreamPathFor("/v1/messages"), "/inference/v1/messages", "messages keeps the plain mapping");
 });
 
 const UPSTREAM = "https://opencode.ai/zen/v1/chat/completions";

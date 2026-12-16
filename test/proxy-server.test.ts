@@ -165,8 +165,8 @@ test("default Zen lane: validatePath output maps to the compat URL exactly once"
 		zenUpstreamUrlFor("/v1/chat/completions"),
 		"https://opencode.ai/inference/openai/v1/chat/completions",
 	);
-	// Non-chat paths keep their plain mapping; the helper is idempotent.
-	assert.equal(zenUpstreamPathFor(target.pathname.replace("chat/completions", "responses")), "/inference/v1/responses");
+	// Responses rides /inference/openai/v1/responses (v2.5.1); models/messages keep plain mapping.
+	assert.equal(zenUpstreamPathFor(target.pathname.replace("chat/completions", "responses")), "/inference/openai/v1/responses");
 	assert.equal(zenUpstreamPathFor(validatePath("/v1/models")!.pathname), "/inference/v1/models");
 	assert.equal(zenUpstreamPathFor(validatePath("/v1/messages")!.pathname), "/inference/v1/messages");
 	for (const local of ["/v1/chat/completions", "/v1/responses", "/v1/models", "/v1/messages"]) {

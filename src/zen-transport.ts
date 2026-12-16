@@ -1,13 +1,13 @@
 /**
- * Opt-in Bun transport for the Zen direct leg (transport-gating follow-up).
+ * Bun transport for OpenCode Zen (native Bun runtime or Bun sidecar).
  *
- * Default OFF: unless PI_FREEFLOW_ZEN_TRANSPORT is exactly "bun-sidecar" the
- * status resolves to node mode without spawning anything, so the default wire
- * path is byte-identical to today. When enabled, the daemon routes the Zen
- * direct leg through src/zen-sidecar.ts (Bun.fetch native stack) and degrades
- * to the Node fetch direct leg on any spawn/exit/timeout failure — served as
- * direct (servedIssuer null), never marked on the relay pool, never priming
- * the machine-wide gate beyond the existing direct-only 403 rule.
+ * OpenCode Zen's free tier enforces TLS stack fingerprinting: Bun's native TLS
+ * passes while Node's fetch is refused with 429 FreeUsageLimitError (issue
+ * #120). By default (unset or "auto"), the daemon uses Bun natively when
+ * running under Bun, or auto-routes Zen through src/zen-sidecar.ts whenever
+ * Bun >= 1.1 is available on PATH (degrading cleanly to Node fetch if Bun is
+ * absent or fails). Set PI_FREEFLOW_ZEN_TRANSPORT=node to force Node fetch,
+ * or "bun-sidecar" to explicitly request the sidecar probe.
  */
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -16,6 +16,7 @@ import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { Readable } from "node:stream";
+import { isJsRuntimeExecutable } from "./client-staging.ts";
 import { ZEN_TRANSPORT_ENV } from "./config.ts";
 
 export type ZenTransportMode = "node" | "bun-sidecar";
@@ -163,28 +164,69 @@ export function findBunOnPath(envPath?: string): string | null {
 }
 
 /**
- * Resolve the Zen transport. Anything but an exact "bun-sidecar" flag value
- * (including unset) returns node mode without spawning — the default path.
- * Pass bunPath explicitly (null = absent) or envPath to avoid touching the
- * real PATH in tests. Successful resolutions are memoized for the probe TTL so
- * the request path does not rescan PATH on every request.
+ * Resolve the Zen transport.
+ * - "node": explicit opt-out, forces Node fetch without spawning.
+ * - Unset / "" / "auto" / "bun-sidecar": uses in-process Bun when already
+ *   running under Bun (reason "bun-native"), otherwise probes Bun >= 1.1 on
+ *   PATH and enables bun-sidecar (degrading to node when Bun is absent).
+ * - Any other non-empty value: returns node with "unknown-transport-<val>".
+ *
+ * Inside NODE_TEST_CONTEXT with no env override and no test stubs
+ * (spawnImpl/bunPath/envPath), stays in node mode so unrelated unit tests
+ * mocking globalThis.fetch never spawn a real host Bun binary.
  */
 export function resolveZenTransport(opts: {
  spawnImpl?: ZenSpawnSync;
  bunPath?: string | null;
  envPath?: string;
+ nativeBunVersion?: string | null;
+ execPath?: string;
 } = {}): ZenTransportStatus {
  const raw = process.env[ZEN_TRANSPORT_ENV];
- if (opts.spawnImpl === undefined && opts.bunPath === undefined && opts.envPath === undefined && raw !== "bun-sidecar") {
-  return {
-   mode: "node",
-   bunVersion: null,
-   bunPath: null,
-   reason: raw === undefined || raw === "" ? "transport-flag-off" : `unknown-transport-${raw}`,
-  };
+ const trimmed = typeof raw === "string" ? raw.trim() : "";
+ const hasTestStub =
+  opts.spawnImpl !== undefined ||
+  opts.bunPath !== undefined ||
+  opts.envPath !== undefined ||
+  opts.nativeBunVersion !== undefined ||
+  opts.execPath !== undefined;
+
+ if (trimmed === "node") {
+  return { mode: "node", bunVersion: null, bunPath: null, reason: "transport-flag-node" };
  }
+ if (trimmed !== "" && trimmed !== "auto" && trimmed !== "bun-sidecar") {
+  return { mode: "node", bunVersion: null, bunPath: null, reason: `unknown-transport-${raw}` };
+ }
+ // Keep unrelated node:test suites offline/hermetic when env is unset and no
+ // explicit stub was passed, mirroring probeInstalledOpenCodeVersion().
+ if (!hasTestStub && trimmed === "" && process.env.NODE_TEST_CONTEXT) {
+  return { mode: "node", bunVersion: null, bunPath: null, reason: "transport-flag-off" };
+ }
+ // When the daemon itself is already running under Bun >= 1.1, direct fetch()
+ // already originates Bun TLS in-process (no child sidecar needed for direct
+ // requests). Guard execPath via isJsRuntimeExecutable so a compiled Bun host
+ // binary (e.g. standalone omp) is NEVER returned as bunPath for CONNECT
+ // sidecar spawns (issue #12 fork-bomb prevention).
+ const rawNativeBun =
+  opts.nativeBunVersion !== undefined
+   ? opts.nativeBunVersion
+   : !hasTestStub && trimmed !== "bun-sidecar"
+    ? process.versions.bun
+    : null;
+ const nativeBun = trimmed !== "bun-sidecar" ? parseBunVersion(rawNativeBun) : null;
+ if (nativeBun !== null) {
+  const exec = opts.execPath ?? process.execPath;
+  const safeBunPath =
+   isJsRuntimeExecutable(exec) === "bun"
+    ? exec
+    : opts.bunPath !== undefined
+     ? opts.bunPath
+     : findBunOnPath(opts.envPath);
+  return { mode: "bun-sidecar", bunVersion: nativeBun, bunPath: safeBunPath, reason: "bun-native" };
+ }
+
  const envPath = opts.envPath ?? process.env.PATH ?? process.env.Path ?? "";
- const memoKey = `${raw ?? ""}|${opts.bunPath === undefined ? "<auto>" : String(opts.bunPath)}|${envPath}`;
+ const memoKey = `${trimmed}|${opts.bunPath === undefined ? "<auto>" : String(opts.bunPath)}|${envPath}`;
  const now = Date.now();
  // Injected spawns are test seams: never memoize them, so a stub's result
  // cannot leak into the next case.
@@ -196,14 +238,6 @@ export function resolveZenTransport(opts: {
   if (canMemo) transportMemo = { key: memoKey, at: now, status };
   return status;
  };
- if (raw !== "bun-sidecar") {
-  return remember({
-   mode: "node",
-   bunVersion: null,
-   bunPath: null,
-   reason: raw === undefined || raw === "" ? "transport-flag-off" : `unknown-transport-${raw}`,
-  });
- }
  const bunPath = opts.bunPath !== undefined ? opts.bunPath : findBunOnPath(opts.envPath);
  if (bunPath === null || bunPath === undefined) {
   return remember({ mode: "node", bunVersion: null, bunPath: null, reason: "bun-absent" });
@@ -212,7 +246,12 @@ export function resolveZenTransport(opts: {
  if (version === null) {
   return remember({ mode: "node", bunVersion: null, bunPath, reason: "bun-probe-failed" });
  }
- return remember({ mode: "bun-sidecar", bunVersion: version, bunPath, reason: "bun-sidecar" });
+ return remember({
+  mode: "bun-sidecar",
+  bunVersion: version,
+  bunPath,
+  reason: trimmed === "bun-sidecar" ? "bun-sidecar" : "auto-bun-sidecar",
+ });
 }
 
 /** Absolute path of the staged sidecar script (sits beside this module). */

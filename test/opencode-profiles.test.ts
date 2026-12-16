@@ -20,29 +20,29 @@ function namesOf(body: Record<string, unknown>): string[] {
 }
 
 describe("opencode live lane", () => {
-	it("headers match the live lane (full UA, request id, no affinity)", () => {
+	it("headers match the live v2.5.1 lane (4-token UA, session + affinity pair)", () => {
 		_resetLiveOpenCodeVersionForTest();
 		const headers = opencodeHeaders("conv-live");
 		assert.match(
 			headers["User-Agent"],
-			/^opencode\/\d+\.\d+\.\d+ ai-sdk\/provider-utils\/4\.0\.23 runtime\/bun\/1\.4\.4$/,
-			"full CLI UA",
+			/^opencode\/latest\/\d+\.\d+\.\d+\/cli$/,
+			"v2.5.1 CLI 4-token UA",
 		);
 		assert.equal(headers["Authorization"], "Bearer public");
 		assert.equal(headers["x-opencode-client"], "cli");
 		assert.equal(headers["x-opencode-project"], "global", "global outside a repo");
 		assert.match(headers["x-opencode-session"] ?? "", /^ses_[0-9a-f]{12}[0-9A-Za-z]{14}$/, "ses_* session");
 		assert.equal(headers["x-opencode-session-id"], headers["x-opencode-session"], "session pair matches");
-		assert.match(headers["x-opencode-request"] ?? "", /^msg_[0-9A-Za-z]{26}$/, "fresh msg_* request id per prepare");
-		assert.equal(headers["x-session-affinity"], undefined, "no affinity on the opencode lane");
-		assert.equal(headers["x-session-id"], undefined, "no affinity on the opencode lane");
+		assert.equal(headers["x-session-affinity"], headers["x-opencode-session"], "affinity matches session");
+		assert.equal(headers["x-session-id"], headers["x-opencode-session"], "x-session-id matches session");
+		assert.equal(headers["x-opencode-request"], undefined, "v2.5.1 omits legacy x-opencode-request");
 	});
 
 	it("same conversation key reuses the session, fresh keys and calls get fresh ids", () => {
 		const a = opencodeHeaders("conv-reuse");
 		const b = opencodeHeaders("conv-reuse");
 		assert.equal(a["x-opencode-session"], b["x-opencode-session"], "stable per-conversation session");
-		assert.notEqual(a["x-opencode-request"], b["x-opencode-request"], "fresh request id per prepare");
+		assert.equal(a["x-session-affinity"], b["x-session-affinity"], "stable per-conversation affinity");
 		const other = opencodeHeaders("conv-other");
 		assert.notEqual(other["x-opencode-session"], a["x-opencode-session"], "fresh session per conversation");
 		const anon = opencodeHeaders();

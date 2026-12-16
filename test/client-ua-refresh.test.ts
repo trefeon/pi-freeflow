@@ -77,7 +77,7 @@ test("attach + heartbeat kicks fetch exactly once (storm-guard)", async () => {
 		await flush();
 		assert.equal(counter.calls, 1, "overlapping kicks must stampede upstream only once");
 		assert.equal(seenUrls[0], OPENCODE_CLI_VERSION_URL);
-		assert.equal(getOpenCodeUserAgent(), "opencode/9.9.9 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4", "live version populates when online");
+		assert.equal(getOpenCodeUserAgent(), "opencode/latest/9.9.9/cli", "live version populates when online");
 	});
 });
 
@@ -112,7 +112,7 @@ test("refresh rejection never surfaces; pinned fallback carries traffic", async 
 		await flush();
 		assert.equal(
 			getOpenCodeUserAgent(),
-			`opencode/${OPENCODE_VERSION_FALLBACK} ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4`,
+			`opencode/latest/${OPENCODE_VERSION_FALLBACK}/cli`,
 			"offline refresh keeps the pinned fallback",
 		);
 	});

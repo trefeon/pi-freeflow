@@ -634,12 +634,12 @@ export function createCommandSpec(
      })
      .join(" | ");
     const clineLine = formatClineStatusSnippet(loadPool());
+    const zt = resolveZenTransport();
+    const zenTransportFlagSet = typeof process.env[ZEN_TRANSPORT_ENV] === "string" && process.env[ZEN_TRANSPORT_ENV].trim() !== "";
+    const zenTransportLabel = zt.reason === "bun-native" ? "bun-native" : zt.mode;
     const zenTransportLine =
-     typeof process.env[ZEN_TRANSPORT_ENV] === "string" && process.env[ZEN_TRANSPORT_ENV].trim() !== ""
-      ? (() => {
-       const zt = resolveZenTransport();
-       return `\nZen transport: ${zt.mode} (${zt.mode === "bun-sidecar" && zt.bunVersion ? `bun v${zt.bunVersion}` : zt.reason})`;
-      })()
+     zenTransportFlagSet || zt.mode === "bun-sidecar"
+      ? `\nZen transport: ${zenTransportLabel} (${zt.mode === "bun-sidecar" && zt.bunVersion ? `bun v${zt.bunVersion}` : zt.reason})`
       : "";
     const deadParked = relayState.relays.filter((r) => {
      const h = getRelayHealth(r.url);

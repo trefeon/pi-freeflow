@@ -726,12 +726,20 @@ export function isZenTransportEnvMismatch(
  clientEnvValue = process.env[ZEN_TRANSPORT_ENV],
 ): boolean {
  if (!daemonZenTransport) return false;
- const clientWantsSidecar = clientEnvValue === "bun-sidecar";
- const daemonHadSidecarFlag =
-  daemonZenTransport.mode === "bun-sidecar" ||
-  daemonZenTransport.reason === "bun-absent" ||
-  daemonZenTransport.reason === "bun-probe-failed";
- return clientWantsSidecar !== daemonHadSidecarFlag;
+ const trimmed = typeof clientEnvValue === "string" ? clientEnvValue.trim() : "";
+ const clientWantsBun = trimmed === "" || trimmed === "auto" || trimmed === "bun-sidecar";
+ if (!clientWantsBun) {
+  return daemonZenTransport.mode === "bun-sidecar";
+ }
+ // When Bun is absent or broken on this machine, do not respawn-loop.
+ if (daemonZenTransport.reason === "bun-absent" || daemonZenTransport.reason === "bun-probe-failed") {
+  return false;
+ }
+ // In node:test suites with unset env, daemon resolves transport-flag-off on purpose.
+ if (trimmed === "" && process.env.NODE_TEST_CONTEXT && daemonZenTransport.reason === "transport-flag-off") {
+  return false;
+ }
+ return daemonZenTransport.mode !== "bun-sidecar";
 }
 
 async function probeAndMaybeReplace(
@@ -749,8 +757,10 @@ async function probeAndMaybeReplace(
   return null;
  }
  if (health !== null && isZenTransportEnvMismatch(health.zenTransport)) {
+  const wantedRaw = (process.env[ZEN_TRANSPORT_ENV] ?? "").trim();
+  const wanted = wantedRaw === "node" ? "node" : wantedRaw === "" || wantedRaw === "auto" || wantedRaw === "bun-sidecar" ? "bun-sidecar" : "node";
   logWarn(
-   `detected proxy daemon zenTransport mismatch: running ${health.zenTransport?.mode ?? "node"} (${health.zenTransport?.reason ?? "unknown"}), client wants ${process.env[ZEN_TRANSPORT_ENV] === "bun-sidecar" ? "bun-sidecar" : "node"} — auto-restarting`,
+   `detected proxy daemon zenTransport mismatch: running ${health.zenTransport?.mode ?? "node"} (${health.zenTransport?.reason ?? "unknown"}), client wants ${wanted} — auto-restarting`,
   );
   if (await killStaleDaemon(port, ver ?? PKG_VERSION, label)) {
    cs.lastSpawnAt = 0;

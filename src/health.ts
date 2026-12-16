@@ -30,7 +30,7 @@ interface HealthData {
  relays: HealthRelayInfo[];
  catalog: number;
  version: string;
- /** Zen direct-leg transport: node default, bun-sidecar when opted in. */
+ /** Zen transport: auto bun-sidecar / bun-native when Bun >= 1.1 is available, else node. */
  zenTransport: { mode: ZenTransportMode; bunVersion: string | null; reason: string };
  /** In-flight proxied requests right now (stale-daemon replacement guard). */
  activeRequests: number;

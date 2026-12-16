@@ -137,14 +137,14 @@ test("installed 1.x binary drives the UA offline with no network", async () => {
 	});
 });
 
-test("installed 2.x binary never auto-switches the compat-lane shape", async () => {
-	await withShimmedBinary("opencode v2.2.0", () => {
+test("installed 2.x binary drives the v2 4-token UA offline with no network", async () => {
+	await withShimmedBinary("opencode v2.5.1", () => {
 		assert.equal(
 			getOpenCodeUserAgent(),
-			`opencode/${OPENCODE_VERSION_FALLBACK} ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4`,
-			"major-2 install keeps the 1.19.4 compat UA",
+			"opencode/latest/2.5.1/cli",
+			"installed 2.x binary emits the native v2 4-token UA without ai-sdk suffix",
 		);
-		assert.equal(getLiveOpenCodeVersion(), "2.2.0", "2.x surfaces for logs only");
+		assert.equal(getLiveOpenCodeVersion(), "2.5.1");
 		assert.equal(getOpenCodeVersionSource(), "binary");
 	});
 });

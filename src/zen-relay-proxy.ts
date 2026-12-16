@@ -144,6 +144,11 @@ export function createZenBunRelayTransport(
   try {
    headers["host"] = new URL(ctx.url).host;
   } catch { /* keep the caller's host header */ }
+  // When running natively inside Bun (no test attemptImpl override), in-process
+  // fetch() already originates Bun TLS — skip spawning a redundant sidecar child.
+  if (zenTransport.reason === "bun-native" && deps.attemptImpl === undefined) {
+   return fetch(ctx.url, { ...ctx.opts, headers });
+  }
   try {
    return await attemptImpl(
     ctx.url,

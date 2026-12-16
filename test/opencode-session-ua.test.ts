@@ -28,15 +28,19 @@ test("getLiveOpenCodeVersion returns fallback without network", () => {
  assert.equal(getLiveOpenCodeVersion(), OPENCODE_VERSION_FALLBACK);
 });
 
-test("buildOpenCodeUserAgent emits the verbatim full CLI shape", () => {
+test("buildOpenCodeUserAgent emits v2 4-token shape for 2.x and legacy v1 shape for 1.x", () => {
 	assert.equal(
 		buildOpenCodeUserAgent("1.19.0"),
 		"opencode/1.19.0 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4",
 	);
 	assert.equal(
+		buildOpenCodeUserAgent("2.5.1"),
+		"opencode/latest/2.5.1/cli",
+	);
+	assert.equal(
 		getOpenCodeUserAgent(),
-		`opencode/${OPENCODE_VERSION_FALLBACK} ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4`,
-		"single getter serves the full shape off the fallback",
+		`opencode/latest/${OPENCODE_VERSION_FALLBACK}/cli`,
+		"single getter serves the v2 4-token shape off the fallback",
 	);
 });
 
@@ -100,7 +104,7 @@ test("refresh populates the live version behind the single full-shape UA", async
 			ok: true,
 			json: async () => ({ version: "2.0.99" }),
 		})) as unknown as typeof fetch;
-		assert.equal(await refreshOpenCodeUserAgent(fetch2x), "opencode/2.0.99 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4");
+		assert.equal(await refreshOpenCodeUserAgent(fetch2x), "opencode/latest/2.0.99/cli");
 		assert.equal(getLiveOpenCodeVersion(), "2.0.99");
 
 		const fetch1x = (async () => ({

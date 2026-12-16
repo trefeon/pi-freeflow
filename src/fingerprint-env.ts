@@ -174,8 +174,9 @@ export function statedWorkingDirectory(segments: SystemText[]): string | null {
 }
 
 /**
- * Build the exact 5-line env block the live CLI sends (v1 1.19.4 MITM, SG):
- * Working directory, Workspace root, Is git, Platform, Today's date.
+ * Build the env block aligned with opencode v2.5.1 (packages/core/src/
+ * instructions/builtins.ts + live CLI capture): Working directory, Workspace
+ * root folder, Is directory a git repo, Platform, Today's date.
  * The directory values fall back to the fingerprint constant when the caller
  * stated nothing — the gate reads the keys, not usable paths.
  */
@@ -184,8 +185,8 @@ export function buildLiveEnvBlock(workingDirectory: string): string {
  return [
   "<env>",
   `  Working directory: ${workingDirectory}`,
-  `  Workspace root: ${workingDirectory}`,
-  "  Is git: false",
+  `  Workspace root folder: ${workingDirectory}`,
+  "  Is directory a git repo: no",
   `  Platform: ${process.platform}`,
   `  Today's date: ${today}`,
   "</env>",
