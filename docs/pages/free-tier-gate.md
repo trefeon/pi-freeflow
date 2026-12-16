@@ -9,8 +9,8 @@ Unless a line says otherwise, every result below was reproduced against
 `https://opencode.ai/zen/v1` on 2026-10-08. Each row is a controlled
 comparison: one variable changed, same request otherwise.
 
-::: info 2026-10-15 Gateway Migration, updated 2026-10-27 live capture
-OpenCode migrated keyless free-tier traffic from `/zen/v1` to `/inference/v1` (`/inference/v1/chat/completions` and `/inference/v1/responses`), and the official v1 1.19.4 client addresses chat on the openai-compat lane `/inference/openai/v1/chat/completions` (the plain path stays as fallback). The lane requires `Authorization: Bearer public`, the full CLI `User-Agent`, a stable `ses_*` session plus a fresh `msg_*` `x-opencode-request` per prepare, non-empty verbatim tool schemas, `stream: true` with usage accounting, and the 5-line `<env>` block. pi-freeflow handles all of these transparently.
+::: info 2026-12-16 Live Capture (OpenCode v2.5.1)
+OpenCode v2.5.1 addresses both chat completions and responses under `/inference/openai/v1/` (`/inference/openai/v1/chat/completions` and `/inference/openai/v1/responses`, with `/inference/v1/*` as fallback). It sends `Authorization: Bearer public`, `User-Agent: opencode/latest/2.5.1/cli` (dropping the v1 `ai-sdk/provider-utils` and `runtime/bun` suffixes), `x-opencode-client: cli`, `x-opencode-project`, a stable descending-timestamp `ses_*` id stamped on `x-opencode-session`, `x-opencode-session-id`, `x-session-affinity`, and `x-session-id` (no `x-opencode-request`), non-empty tool schemas, `stream: true`, an `<env>` block, and Bun's native TLS stack. pi-freeflow handles all of these transparently.
 :::
 
 ## The refusal
@@ -44,8 +44,8 @@ was wrong.
 
 | # | Axis | Accepted | Missing |
 | --- | --- | --- | --- |
-| 1 | `User-Agent` | full CLI shape `opencode/<v> ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4` | `403` |
-| 2 | Session headers | `x-opencode-session` + `x-opencode-session-id` (canonical `ses_*`, stable per conversation) plus a fresh `x-opencode-request` (`msg_*`) per prepare, `x-opencode-client: cli`, cwd-derived `x-opencode-project` (`global` outside a repo). Affinity headers (`x-session-affinity` / `x-session-id`) are NEVER sent on this lane | `403` |
+| 1 | `User-Agent` | v2 CLI 4-token shape `opencode/latest/<v>/cli` (legacy v1 `opencode/<v> ai-sdk/... runtime/bun/...` for 1.x pins) | `403` |
+| 2 | Session headers | `x-opencode-session`, `x-opencode-session-id`, `x-session-affinity`, and `x-session-id` carrying the canonical descending-timestamp `ses_*` id, plus `x-opencode-client: cli` and cwd-derived `x-opencode-project` (`global` outside a repo) | `403` |
 | 3 | Tool declarations | the 11-tool roster `{bash, edit, glob, grep, read, skill, task, todowrite, webfetch, websearch, write}` with the verbatim CLI schemas | `403` |
 | 4 | Streaming | `stream: true` with `stream_options: { include_usage: true }` on the default `/inference/openai/v1` chat lane | `403` |
 
@@ -186,7 +186,7 @@ chat `messages[]`, Responses `instructions` (including array-content
 system/developer items), the Anthropic `system` field. A host block that
 already satisfies both rules rides through untouched; anything else is folded
 into exactly one live-shaped 5-line block (`Working directory:`,
-`Workspace root:`, `Is git:`, `Platform:`, `Today's date:`) appended to the
+`Workspace root folder:`, `Is directory a git repo:`, `Platform:`, `Today's date:`) appended to the
 last system prompt. The Kilo, Cline and OVHcloud lanes are not touched.
 
 Measured 2026-11-10: a second, independent body-side trigger is the declared
@@ -223,13 +223,14 @@ Once all four axes are present, these make no difference to the outcome:
 An earlier version of this page claimed request identity was not load-bearing at
 all — "good hygiene, not the mechanism" — and was wrong. `User-Agent` and a
 canonical session id are two of the four axes. For the current default
-`/inference/openai/v1` lane (live v1 1.19.4 capture 2026-10-27), `src/config.ts`
-sends: `Authorization: Bearer public`, the full CLI `User-Agent`,
-`x-opencode-client: cli`, the cwd-derived `x-opencode-project`, the canonical
-`ses_…` session (stable per conversation) on `x-opencode-session` and
-`x-opencode-session-id`, and a fresh `msg_…` id on `x-opencode-request` per
-prepare. Affinity headers (`x-session-affinity`, `x-session-id`) are deliberately
-never sent on this lane: upstream treats them as a non-OpenCode signal.
+`/inference/openai/v1` lane (live v2.5.1 capture 2026-12-16), `src/opencode-identity.ts`
+sends: `Authorization: Bearer public`, the v2 CLI `User-Agent`
+(`opencode/latest/<version>/cli`), `x-opencode-client: cli`, the cwd-derived
+`x-opencode-project`, and the canonical `ses_…` session (stable per
+conversation) stamped on `x-opencode-session`, `x-opencode-session-id`,
+`x-session-affinity`, and `x-session-id` (any raw caller affinity headers are
+stripped first so non-`ses_*` UUIDs never leak upstream, and v1
+`x-opencode-request` is no longer emitted).
 
 ## The popular workaround, revisited
 

@@ -18,7 +18,7 @@ import {
 
 const CHAT_MODEL = "mimo-v2.6-flash-free";
 const RESPONSES_MODEL = "nemotron-3.5-super-vl-free";
-const KILO_MODEL = "dots-studio/dots-3-note-preview:free";
+const KILO_MODEL = "upstage/solar-mini-4-5-free";
 
 const FIND_DESC = "Find files by name";
 const FIND_PARAMS = { type: "object", properties: { pattern: { type: "string" } }, required: ["pattern"] };

@@ -1,17 +1,17 @@
 # Model Catalog & Upstream Routing
 
-pi-freeflow provides a **28-model bundled, verified baseline** across four upstream providers: **OpenCode Zen**, **KiloCode Gateway**, **Cline**, and **OVHcloud AI Endpoints**. Compatible free Zen and Kilo models can increase the live picker count without a package update.
+pi-freeflow provides a **29-model bundled, verified baseline** across four upstream providers: **OpenCode Zen**, **KiloCode Gateway**, **Cline**, and **OVHcloud AI Endpoints**. Compatible free Zen and Kilo models can increase the live picker count without a package update.
 
 ## Upstream Protocol Distinction
 
 ### OpenCode Zen — Responses API (`/v1/responses`)
-- **Endpoint**: `https://opencode.ai/inference/v1/responses`
-- **Models**: none right now — the lane is wired for any model that declares `api: "openai-responses"`, but the two Zen muse-spark contributor ids were retired upstream (1.3 on 2026-10-17, 1.2 on 2026-10-18) and Cline's Muse Spark 1.3 entry stopped resolving on 2026-10-22 (404 `Cline has no such model`). No static entry declares the flavor any more; stale caches and a future id still get it.
-- **Config**: `api: "openai-responses"`, session affinity via OpenAI-nosession
+- **Endpoint**: `https://opencode.ai/inference/openai/v1/responses` (fallback `/inference/v1/responses`)
+- **Models**: 2 models (SubQ Savant 1.4, Muse Ember 1.1)
+- **Config**: `api: "openai-responses"`, stateless (`store: false`) with session/affinity headers matching OpenCode v2.5.1
 
 ### OpenCode Zen — Chat Completions (`/v1/chat/completions`)
-- **Endpoint**: `https://opencode.ai/inference/v1/chat/completions`
-- **Models**: 7 models (DeepSeek V4.1 Flash, MiMo, Nemotron, Hy4 Flash, Iceman, Big Pickle)
+- **Endpoint**: `https://opencode.ai/inference/openai/v1/chat/completions` (fallback `/inference/v1/chat/completions`)
+- **Models**: 8 models (MiMo V2.6 Flash, Nemotron 3.5 Lightning, Nemotron 3.5 Super VL, Big Pickle, DeepSeek V4.1 Flash, Iceman, Hy4 Flash, Flint 1.1)
 - **Config**: `api: "openai-completions"`, supports reasoning effort
 
 ### OpenCode Zen — Messages API (`/v1/messages`)
@@ -22,7 +22,7 @@ pi-freeflow provides a **28-model bundled, verified baseline** across four upstr
 ### KiloCode Gateway (`/v1/chat/completions`)
 - **Endpoint**: `https://api.kilo.ai/api/gateway/chat/completions`
 - **Auth**: keyless — no `Authorization` header at all (the gateway rejects a placeholder credential with `401 INVALID_TOKEN`; 200 req/hr per IP)
-- **Models**: 12 bundled baseline models (Dots3 Note Preview, Nemotron 3 Nano Omni, Nemotron 3 Ultra 550B, Nemotron 3.5 Lightning, North Mini Code, LFM 3, Kilo Auto, OpenRouter, Glyph Cluster, Nemotron 3.5 Super VL, ERNIE 5.5 Flash Preview, Particle 1) with OpenRouter-style thinking format, plus compatible free models discovered from Kilo's authoritative listing
+- **Models**: 10 bundled baseline models (Nemotron 3 Nano Omni, Nemotron 3 Ultra 550B, Nemotron 3.5 Lightning, Kilo Auto, OpenRouter, Glyph Cluster, Nemotron 3.5 Super VL, Upstage Solar Mini 4.5, GLM 5.3, Flint 1.1) with OpenRouter-style thinking format, plus compatible free models discovered from Kilo's authoritative listing
 
 ### Cline (`/api/v1/chat/completions`)
 - **Endpoint**: `https://api.cline.bot/api/v1/chat/completions`
@@ -37,9 +37,9 @@ pi-freeflow provides a **28-model bundled, verified baseline** across four upstr
 - **Routing**: direct or through the relay pool (`https://oai.endpoints.kepler.ai.cloud.ovh.net` allowlisted)
 - **Config**: `api: "openai-completions"`. Chat is the only upstream shape: OVH's responses endpoint rejects every array `input` with `422 input: data did not match any variant of untagged enum ResponseInput` and accepts only a bare string, so a responses-path request is translated to chat upstream and the answer mapped back — the same shape mapping the Cline lane uses.
 
-## Bundled 28 Model Specifications
+## Bundled 29 Model Specifications
 
-### OpenCode Zen (7 models)
+### OpenCode Zen (10 models)
 | Model ID | Context | Max Output | Thinking | Vision |
 | :--- | ---: | ---: | :--- | :--- |
 | `mimo-v2.6-flash-free` | 1,048,576 | 131,072 | minimal..xhigh | ❌ |
@@ -49,25 +49,26 @@ pi-freeflow provides a **28-model bundled, verified baseline** across four upstr
 | `deepseek-v4.1-flash-free` | 1,048,576 | 393,216 | low, high, max | ✅ |
 | `iceman-free` | 262,144 | 131,072 | low, high, max | ❌ |
 | `hy4-flash-free` | 1,048,576 | 65,536 | high | ✅ |
+| `flint-v1.1-free` | 262,144 | 262,144 | minimal..xhigh | ❌ |
+| `subq-savant-1.4-free` (Responses) | 4,194,304 | 4,194,304 | low, high, max | ✅ |
+| `muse-ember-1.1-free` (Responses) | 1,048,576 | 270,000 | minimal..max | ✅ |
 
-### KiloCode Gateway (12-model bundled baseline)
+### KiloCode Gateway (10-model bundled baseline)
 
 The table below is the reviewed offline baseline. Every 24 hours, and whenever `/freeflow refresh` runs, pi-freeflow independently checks Kilo's authoritative model listing. A new row is added dynamically only when Kilo explicitly marks it free, reports zero prompt and completion prices, advertises text output and tool use, and supplies positive context and output limits. Dynamic rows use their canonical Kilo IDs and upstream names; no aliases or inferred capabilities are invented. A failed or malformed Kilo refresh keeps its previous snapshot, while a successful listing removes dynamic rows Kilo has withdrawn. Bundled rows remain authoritative until a package update deliberately retires them.
 
 | Model ID | Context | Max Output | Thinking | Vision |
 | :--- | ---: | ---: | :--- | :--- |
-| `dots-studio/dots-3-note-preview:free` | 393,216 | 262,144 | minimal..xhigh | ✅ |
 | `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 262,144 | 65,536 | minimal..xhigh | ✅ |
 | `nvidia/nemotron-3-ultra-550b-a55b:free` | 1,000,000 | 182,520 | minimal..xhigh | ❌ |
 | `nvidia/nemotron-3.5-lightning:free` | 1,000,000 | 235,929 | minimal..xhigh | ❌ |
-| `cohere/north-mini-code:free` | 256,000 | 64,000 | minimal..xhigh | ❌ |
-| `liquid/lfm-3-1.7b:free` | 262,144 | 8,192 | minimal..xhigh | ❌ |
 | `kilo-auto/free` | 256,000 | 10,000 | minimal..xhigh | ❌ |
 | `openrouter/free` | 200,000 | 65,536 | minimal..xhigh | ✅ |
 | `stealth/glyph-cluster` | 256,000 | 256,000 | minimal..xhigh | ❌ |
 | `nvidia/nemotron-3.5-super-vl:free` | 1,000,000 | 131,072 | minimal..xhigh | ✅ |
-| `baidu/ernie-5.5-flash-preview:free` | 1,024,000 | 921,600 | minimal..xhigh | ❌ |
-| `particle-ai/particle-1:free` | 1,048,576 | 131,072 | minimal..xhigh | ✅ |
+| `upstage/solar-mini-4-5-free` | 524,288 | 131,072 | low, medium, high | ❌ |
+| `z-ai/glm-5.3:free` | 1,048,576 | 131,072 | low, high, max | ❌ |
+| `recursive/flint-v1.1:free` | 262,144 | 262,144 | minimal..xhigh | ❌ |
 
 ### Cline (1 model)
 
@@ -132,8 +133,8 @@ When a model is available under multiple twin names (e.g. `deepseek-v4.1-flash-f
 
 | Upstream | Models | Host | Wire Protocol | Auth |
 | :--- | :---: | :--- | :--- | :--- |
-| **OpenCode Zen** | 7 | `opencode.ai/inference` | `/inference/v1` (Chat; the Responses lane is wired for future ids) | `Bearer public` |
-| **KiloCode Gateway** | 12 baseline + discovered | `api.kilo.ai` | `/api/gateway/chat/completions` | Keyless |
+| **OpenCode Zen** | 10 | `opencode.ai/inference` | `/inference/openai/v1` (8 Chat + 2 Responses; `/inference/v1` fallback) | `Bearer public` |
+| **KiloCode Gateway** | 10 baseline + discovered | `api.kilo.ai` | `/api/gateway/chat/completions` | Keyless |
 | **Cline** | 1 | `api.cline.bot` | `/api/v1/chat/completions` | Per-user login (`/freeflow cline login`) |
 | **OVHcloud AI Endpoints** | 8 | `oai.endpoints.kepler.ai.cloud.ovh.net` | `/v1/chat/completions` (responses path translated) | Keyless, anonymous |
 ## Stealth previews

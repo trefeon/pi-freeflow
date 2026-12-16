@@ -229,7 +229,7 @@ test("E2E [6/10] model catalog accurately maps thinking formats and source routi
 	assert.equal(resolveCanonicalModelId("mimo-v2.6-flash-free"), "mimo-v2.6-flash-free");
 
  // Kilo models identification
- assert.equal(isKiloModel("dots-3-note-preview"), true);
+ assert.equal(isKiloModel("solar-mini-4.5"), true);
  assert.equal(isKiloModel("cline/nemotron-3.5-super-vl"), false);
 
  // ProviderConfig format verification. The catalog carries no

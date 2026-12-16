@@ -1,6 +1,6 @@
 # pi-freeflow
 
-> 28 verified free models (plus dynamically discovered Zen and Kilo models) with up to 1M context. No API keys to manage. Add your own relays to spread requests across more IPs.
+> 29 verified free models (plus dynamically discovered Zen and Kilo models) with up to 4M context. No API keys to manage. Add your own relays to spread requests across more IPs.
 
 Thin by design: a model list, a relay proxy, and a log. The host (`pi-ai`) handles thinking, normalization, and provider behavior.
 
@@ -15,9 +15,9 @@ Thin by design: a model list, a relay proxy, and a log. The host (`pi-ai`) handl
 
 | Feature | What it does | Cost |
 | :--- | :--- | :--- |
-| **28+ free models** | 7 from OpenCode Zen, 12 from KiloCode Gateway (plus compatible free Zen and Kilo models discovered dynamically), 1 from Cline, 8 from OVHcloud AI Endpoints, context windows up to 1M. Full list below. | **$0** |
+| **29+ free models** | 10 from OpenCode Zen, 10 from KiloCode Gateway (plus compatible free Zen and Kilo models discovered dynamically), 1 from Cline, 8 from OVHcloud AI Endpoints, context windows up to 4M. The tables below show the bundled baseline; additional models may be discovered dynamically. | **$0** |
 | **Self-maintaining catalog** | New free models appear from the live Zen and Kilo listings; a model that upstream retires is dropped from the picker the moment it answers a model-level death verdict (410/401/model-level 404/400 "Model is unavailable") and stays dropped across restarts. Availability faults never retire anything, and a retired id that reappears in a live listing is revived automatically. | **$0** |
-| **Relay pool** | Route requests through your own relays: a self-hosted egress pool (many egress IPs on one small host) or Cloudflare Workers / Deno Deploy / Vercel Edge workers. Traffic spreads across the pool, or stays on one sticky relay. A relay that rate-limits, times out, or drops the connection cools down while healthy ones take its traffic. With the Bun transport on, relays that support `CONNECT` keep serving OpenCode Zen too — the TLS handshake stays local, only the TCP leg leaves through the relay. | **$0** beyond your host or platforms' free tiers |
+| **Relay pool** | Route requests through your own relays: a self-hosted egress pool (many egress IPs on one small host) or Cloudflare Workers / Deno Deploy / Vercel Edge workers. Traffic spreads across the pool, or stays on one sticky relay. A relay that rate-limits, times out, or drops the connection cools down while healthy ones take its traffic. For OpenCode Zen, Bun's TLS transport is used automatically when Bun 1.1+ is installed; only relays that support `CONNECT` can carry that connection. | **$0** beyond your host or platforms' free tiers |
 | **Automatic fallback** | When every relay is cooling down, requests go direct to upstream instead of failing. | **$0** |
 | **Short model names** | Most models have a slash-free, colon-free alias, plus an optional `:effort` suffix for thinking depth. You type `freeflow/<name>` (including `cline-super-vl` for Cline). | **$0** |
 | **Shared local proxy** | One daemon on `127.0.0.1:28180` serves every session on the machine, so parallel subagents reuse it instead of opening their own connections. Loopback-only and token-gated: hosts send the token automatically, external tools read `~/.pi/agent/token`. | **$0** |
@@ -85,6 +85,11 @@ Model IDs accept a full canonical ID, a short alias (see the tables below),
 and an optional `:effort` suffix (`:minimal` through `:xhigh`, `:max` where
 supported). The host resolves the rest.
 
+OpenCode Zen free models require Bun 1.1 or later for native TLS — pi-freeflow
+uses Bun automatically when installed (in-process under Bun, or via the Bun
+sidecar from Node). Set `PI_FREEFLOW_ZEN_TRANSPORT=node` to force Node fetch;
+other providers do not require Bun.
+
 ### Host edit modes keep working
 
 OpenCode Zen's free gate validates the `edit` slot against the CLI's own
@@ -127,7 +132,7 @@ cd warp-relay-pool && ./setup.sh
 - **Same contract as edge relays**: implements `x-relay-target`, so it can sit
   in a pool alongside worker deployments.
 - **Zen-compatible tunnels**: the same relay port answers `CONNECT`, so with
-  `PI_FREEFLOW_ZEN_TRANSPORT=bun-sidecar` the pool carries Zen free-tier
+  Bun 1.1+ installed (auto-enabled by default) the pool carries Zen free-tier
   traffic while the Bun TLS fingerprint stays local.
 - The setup wizard prints ready-to-paste `/freeflow add <url> <label>` commands;
   pair the pool with `/freeflow spread` so parallel sessions and subagents land
@@ -244,17 +249,17 @@ The same command set works identically in OMP and Pi:
 
 ---
 
-### 28 baseline models, one command
+### 29 baseline models, one command
 
 ```bash
 /model → freeflow → pick
 ```
 
-Every model specification is reconciled against [models.dev](https://models.dev/), [OpenRouter](https://openrouter.ai/), and OMP's built-in catalog on 2026-10-22: a free and a non-free variant of the same model share the highest published context window, output ceiling, and input modalities across its twins. The catalog follows that published spec even where a free lane enforces a lower runtime cap; the authentic upstream error is surfaced above it. Where the lane itself refuses above a published figure, the served boundary wins (DeepSeek V4.1 Flash: published 384,000, served 393,216). (Measured runtime caps: MiMo ~348K, GLM 5.3 Flash ~297K, Laguna S 262K.) Lane-published hard caps stay authoritative where the lane refuses above them: OVH's advertised context windows, the 1,000,000-token Nemotron 3 Ultra ceiling, and Dots3-Note's 393,216 served window (its only provider refused a 460,800 output budget on 2026-10-20). These tables mirror `src/models.ts`, and the scheduled health check retires a model only after a live model-level 404/410 — so a row that no longer answers is a bug worth filing.
+Every model specification is reconciled against [models.dev](https://models.dev/), [OpenRouter](https://openrouter.ai/), and OMP's built-in catalog: a free and a non-free variant of the same model share the highest published context window, output ceiling, and input modalities across its twins. The catalog follows that published spec even where a free lane enforces a lower runtime cap; the authentic upstream error is surfaced above it. Where the lane itself refuses above a published figure, the served boundary wins (DeepSeek V4.1 Flash output: published 384,000, served 393,216). (Measured runtime caps: MiMo ~348K.) Lane-published hard caps stay authoritative where the lane refuses above them: OVH's advertised context windows and the 1,000,000-token Nemotron 3 Ultra ceiling. These tables mirror `src/models.ts`, and the scheduled health check retires a model only after a live model-level 404/410 — so a row that no longer answers is a bug worth filing.
 
-The host catalog carries text and image inputs only. Upstream video and audio support (MiMo: audio + video; GLM 5.3 Flash: video + PDF; Nemotron Super VL and Nano Omni: video) is therefore not selectable from the picker and is not declared in `input`.
+The host catalog carries text and image inputs only. Upstream video, audio, and PDF support (MiMo: audio + video; Muse Ember 1.1: video + PDF; SubQ Savant 1.4: PDF; Nemotron Super VL and Nano Omni: video) is therefore not selectable from the picker and is not declared in `input`.
 
-#### OpenCode Zen (7 models), Chat Completions API
+#### OpenCode Zen (10 models), Chat Completions & Responses API
 
 Good defaults for long coding sessions and agentic work.
 
@@ -267,25 +272,26 @@ Good defaults for long coding sessions and agentic work.
 | `deepseek-v4.1-flash-free` | DeepSeek | **1M** (1.048.576) | **393K** (393.216) | `low / high / max` | ✅ |
 | `iceman-free` | Stealth | **262K** (262.144) | **131K** (131.072) | `low / high / max` | ❌ |
 | `hy4-flash-free` | Tencent | **1M** (1.048.576) | **65K** (65.536) | `high` | ✅ |
+| `flint-v1.1` (`flint-v1.1-free`) | Recursive | **262K** (262.144) | **262K** (262.144) | `minimal … xhigh` | ❌ |
+| `subq-savant-1.4` (`subq-savant-1.4-free`, Responses) | SubQuadratic | **4M** (4.194.304) | **4M** (4.194.304) | `low / high / max` | ✅ |
+| `muse-ember-1.1` (`muse-ember-1.1-free`, Responses) | Meta | **1M** (1.048.576) | **270K** (270.000) | `minimal … max` | ✅ |
 
-#### KiloCode Gateway (12 models), OpenRouter compatible
+#### KiloCode Gateway (10 models), OpenRouter compatible
 
 Keyless access. Most rows have a short alias (shown with the full ID in parentheses); a row that shows only the full ID has no short form.
 
 | Model ID | Creator / Lab | Context | Max Output | Thinking | Vision |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `dots-3-note-preview` (`dots-studio/...:free`) | Dots Studio | **384K** (393.216) | **256K** (262.144) | `minimal…xhigh`\* | ✅ |
 | `nemotron-3-nano-omni` (`nvidia/...:free`) | NVIDIA | **262K** (262.144) | **65K** (65.536) | `minimal…xhigh`\* | ✅ |
 | `nemotron-3-ultra-550b` (`nvidia/...:free`) | NVIDIA | **1M** (1.000.000) | **182K** (182.520) | `minimal…xhigh`\* | ❌ |
 | `nemotron-3.5-lightning` (`nvidia/nemotron-3.5-lightning:free`) | NVIDIA | **1M** (1.000.000) | **235K** (235.929) | `minimal…xhigh`\* | ❌ |
-| `north-mini-code` (`cohere/...:free`) | Cohere | **256K** (256.000) | **64K** (64.000) | `minimal…xhigh`\* | ❌ |
-| `lfm-3` (`liquid/lfm-3-1.7b:free`) | Liquid AI | **262K** (262.144) | **8K** (8.192) | `minimal…xhigh`\* | ❌ |
 | `kilo-auto` (`kilo-auto/free`) | Kilo Gateway Auto | **256K** (256.000) | **10K** (10.000) | `minimal…xhigh`\* | ❌ |
 | `openrouter` (`openrouter/free`) | OpenRouter Free | **200K** (200.000) | **65K** (65.536) | `minimal…xhigh`\* | ✅ |
 | `glyph-cluster` (`stealth/glyph-cluster`) | Stealth preview (lab undisclosed) | **256K** (256.000) | **256K** (256.000) | `minimal…xhigh`\* | ❌ |
 | `nemotron-3.5-super-vl-kilo` (`nvidia/nemotron-3.5-super-vl:free`) | NVIDIA | **1M** (1.000.000) | **131K** (131.072) | `minimal…xhigh`\* | ✅ |
-| `ernie-5.5-flash` (`baidu/ernie-5.5-flash-preview:free`) | Baidu | **1M** (1.024.000) | **922K** (921.600) | `minimal…xhigh`\* | ❌ |
-| `particle-1` (`particle-ai/particle-1:free`) | Particle AI | **1M** (1.048.576) | **131K** (131.072) | `minimal…xhigh`\* | ✅ |
+| `solar-mini-4.5` (`upstage/solar-mini-4-5-free`) | Upstage | **512K** (524.288) | **128K** (131.072) | `low / medium / high` | ❌ |
+| `glm-5.3` (`z-ai/glm-5.3:free`) | Z.ai | **1M** (1.048.576) | **128K** (131.072) | `low / high / max` | ❌ |
+| `flint-v1.1-kilo` (`recursive/flint-v1.1:free`) | Recursive | **262K** (262.144) | **262K** (262.144) | `minimal…xhigh`\* | ❌ |
 
 \* Levels are forwarded as-is through the OpenRouter-style nested `reasoning` parameter; effort mapping is decided by each model. MiMo collapses `minimal→low` and `xhigh→high` upstream, so its selector shows 5 labels but only 3 distinct effort values.
 
@@ -419,7 +425,7 @@ pnpm smoke       # verifies extensions/index.ts loads without crashing
 #### Project structure
 
 ```
-├── models.ts                # 28-model baseline catalog definitions
+├── models.ts                # 29-model baseline catalog definitions
 ├── index.ts                 # extension entry, lifecycle hooks
 ├── catalog.ts               # model catalog cache (24h disk)
 ├── proxy.ts                 # local proxy server (127.0.0.1:28180)

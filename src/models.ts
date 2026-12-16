@@ -1,16 +1,15 @@
 /**
  * Static model definitions and upstream routing catalogs for pi-freeflow
  *
- * Defines the 28 verified free models (live-verified 2026-12-11):
- * - 7 OpenCode Zen models (all Chat Completions / Responses)
- * - 12 KiloCode Keyless Gateway models (OpenRouter format)
+ * Defines the 29 verified free models (live-verified 2026-12-16):
+ * - 10 OpenCode Zen models (8 Chat Completions + 2 OpenAI Responses)
+ * - 10 KiloCode Keyless Gateway models (OpenRouter format)
  * - 1 Cline direct-only model (per-user pool; cline/nemotron-3.5-super-vl)
  * - 8 OVHcloud AI Endpoints models (keyless, direct-only)
  *
- * No static entry declares `api: "openai-responses"` any more: the Zen
- * muse-spark contributor ids went first (1.3 on 2026-10-17, 1.2 on 2026-10-18)
- * and Cline's Muse Spark 1.3 entry stopped resolving upstream on 2026-10-22.
- * The responses plumbing stays for stale caches and future entries.
+ * Static OpenAI Responses entries (`api: "openai-responses"`): Zen's
+ * `subq-savant-1.4-free` and `muse-ember-1.1-free`, routed through
+ * `/inference/openai/v1/responses` matching opencode v2.5.1.
  *
  * Spec policy (2026-10-22): a fixed model declares its highest well-known
  * spec. The canonical vendor sheet, the twin rows and the built-in catalog are
@@ -208,6 +207,71 @@ export const OPENCODE_MODELS: ModelDef[] = [
    max: null,
   },
  },
+ {
+  // Added 2026-12-16: live on Zen /inference/v1/models and verified HTTP 200
+  // over Bun TLS. Replacement for deprecated flint-40b-free.
+  // Published spec (models.dev opencode/kilo/vercel): 262,144 ctx / 262,144 out.
+  id: "flint-v1.1-free",
+  name: "Flint 1.1 [OpenCode]",
+  reasoning: true,
+  contextWindow: 262_144,
+  maxTokens: 262_144,
+  input: ["text"],
+  thinkingLevelMap: {
+   off: null,
+   minimal: "minimal",
+   low: "low",
+   medium: "medium",
+   high: "high",
+   xhigh: "xhigh",
+   max: null,
+  },
+ },
+ {
+  // Added 2026-12-16: live on Zen /inference/v1/models (recommended_api:
+  // responses, base_url: https://opencode.ai/inference/openai/v1) and verified
+  // HTTP 200 over Bun TLS. Published spec (models.dev subq/opencode/kilo/
+  // vercel): 4,194,304 ctx / 4,194,304 out, text + image (+ pdf upstream),
+  // effort ["low", "high", "max"].
+  id: "subq-savant-1.4-free",
+  name: "SubQ Savant 1.4 [OpenCode]",
+  api: "openai-responses",
+  reasoning: true,
+  contextWindow: 4_194_304,
+  maxTokens: 4_194_304,
+  input: ["text", "image"],
+  thinkingLevelMap: {
+   off: null,
+   minimal: null,
+   low: "low",
+   medium: null,
+   high: "high",
+   xhigh: null,
+   max: "max",
+  },
+ },
+ {
+  // Added 2026-12-16: live on Zen /inference/v1/models (recommended_api:
+  // responses, base_url: https://opencode.ai/inference/openai/v1) and verified
+  // HTTP 200 over Bun TLS. Published Zen spec: 1,048,576 ctx / 270,000 out,
+  // text + image (+ video/pdf upstream), effort minimal..max.
+  id: "muse-ember-1.1-free",
+  name: "Muse Ember 1.1 [OpenCode]",
+  api: "openai-responses",
+  reasoning: true,
+  contextWindow: 1_048_576,
+  maxTokens: 270_000,
+  input: ["text", "image"],
+  thinkingLevelMap: {
+   off: null,
+   minimal: "minimal",
+   low: "low",
+   medium: "medium",
+   high: "high",
+   xhigh: "xhigh",
+   max: "max",
+  },
+ },
 ];
 
 /**
@@ -232,21 +296,6 @@ const KILO_REASONING_MAP: ThinkingLevelMap = {
  * KiloCode Gateway free models (keyless — https://kilo.ai/docs/gateway).
  */
 export const KILO_MODELS: ModelDef[] = [
- {
-  id: "dots-studio/dots-3-note-preview:free",
-  name: "Dots3-Note Preview (384K) [Kilo]",
-  reasoning: true,
-  // Kilo publishes 512,000 ctx / 460,800 out, but the only provider behind
-  // this free id (atlas-cloud) serves a 393,216-token total window. Re-probed
-  // 2026-10-20: with a 20-token prompt, max_tokens 393,195 answers 200 and
-  // 460,800 answers 400 "bad request". Declared values are the served window
-  // and an output budget that keeps prompt headroom under it.
-  contextWindow: 393_216,
-  maxTokens: 262_144,
-  input: ["text", "image"],
-  thinkingFormat: "openrouter",
-  thinkingLevelMap: KILO_REASONING_MAP,
- },
  {
   id: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
   name: "Nemotron 3 Nano Omni [Kilo]",
@@ -280,26 +329,6 @@ export const KILO_MODELS: ModelDef[] = [
   // Highest published output below the window (OpenRouter/Kilo paid twins);
   // the 262,144 figures repeat the context as the output cap.
   maxTokens: 235_929,
-  input: ["text"],
-  thinkingFormat: "openrouter",
-  thinkingLevelMap: KILO_REASONING_MAP,
- },
- {
-  id: "cohere/north-mini-code:free",
-  name: "North Mini Code [Kilo]",
-  reasoning: true,
-  contextWindow: 256_000,
-  maxTokens: 64_000,
-  input: ["text"],
-  thinkingFormat: "openrouter",
-  thinkingLevelMap: KILO_REASONING_MAP,
- },
- {
-  id: "liquid/lfm-3-1.7b:free",
-  name: "Liquid LFM3 1.7B [Kilo]",
-  reasoning: true,
-  contextWindow: 262_144,
-  maxTokens: 8_192,
   input: ["text"],
   thinkingFormat: "openrouter",
   thinkingLevelMap: KILO_REASONING_MAP,
@@ -360,34 +389,62 @@ export const KILO_MODELS: ModelDef[] = [
   thinkingLevelMap: KILO_REASONING_MAP,
  },
  {
-  // Added 2026-11-17: live-verified on the Kilo free list from clean egress
-  // (HTTP 200 with real tool calls, isFree true, $0 pricing, tool-capable).
-  // 1,024,000 / 921,600 is the published free-row spec; reasoning uses the
-  // gateway's openrouter nested shape with the shared Kilo effort ladder.
-  id: "baidu/ernie-5.5-flash-preview:free",
-  name: "ERNIE 5.5 Flash Preview [Kilo]",
+  // Added 2026-12-16: live on Kilo free list (isFree:true, $0 pricing,
+  // tools-capable) and verified HTTP 200 keyless. Published spec (models.dev
+  // upstage/openrouter/kilo): 524,288 ctx / 131,072 out, effort low/medium/high.
+  id: "upstage/solar-mini-4-5-free",
+  name: "Upstage Solar Mini 4.5 [Kilo]",
   reasoning: true,
-  contextWindow: 1_024_000,
-  maxTokens: 921_600,
+  contextWindow: 524_288,
+  maxTokens: 131_072,
+  input: ["text"],
+  thinkingFormat: "openrouter",
+  thinkingLevelMap: {
+   off: null,
+   minimal: null,
+   low: "low",
+   medium: "medium",
+   high: "high",
+   xhigh: null,
+   max: null,
+  },
+ },
+ {
+  // Added 2026-12-16: live on Kilo free list (isFree:true, $0 pricing,
+  // tools-capable). Published spec (models.dev openrouter/deepinfra/ollama-cloud):
+  // 1,048,576 ctx / 131,072 out (Kilo's 943,718 is a derived 0.9x ceiling),
+  // effort low/high/max per Kilo reasoning_options.
+  id: "z-ai/glm-5.3:free",
+  name: "GLM 5.3 [Kilo]",
+  reasoning: true,
+  contextWindow: 1_048_576,
+  maxTokens: 131_072,
+  input: ["text"],
+  thinkingFormat: "openrouter",
+  thinkingLevelMap: {
+   off: null,
+   minimal: null,
+   low: "low",
+   medium: null,
+   high: "high",
+   xhigh: null,
+   max: "max",
+  },
+ },
+ {
+  // Added 2026-12-16: live on Kilo free list (isFree:true, $0 pricing,
+  // tools-capable). Published twin spec (recursive/flint-v1.1 & Zen):
+  // 262,144 ctx / 262,144 out (Kilo free row 235,929 is a derived 0.9x cap).
+  id: "recursive/flint-v1.1:free",
+  name: "Flint 1.1 [Kilo]",
+  reasoning: true,
+  contextWindow: 262_144,
+  maxTokens: 262_144,
   input: ["text"],
   thinkingFormat: "openrouter",
   thinkingLevelMap: KILO_REASONING_MAP,
  },
- {
-  // Added 2026-11-17: live-verified on the Kilo free list from clean egress
-  // (HTTP 200 with real tool calls, isFree true, $0 pricing, tool-capable).
-  // 1,048,576 / 131,072 per the published free-row spec, text+image input;
-  // reasoning uses the gateway's openrouter nested shape with the shared map.
-  id: "particle-ai/particle-1:free",
-  name: "Particle 1 [Kilo]",
-  reasoning: true,
-  contextWindow: 1_048_576,
-  maxTokens: 131_072,
-  input: ["text", "image"],
-  thinkingFormat: "openrouter",
-  thinkingLevelMap: KILO_REASONING_MAP,
- },
- ];
+];
 
 /**
  * Cline free models (per-user local pool — https://api.cline.bot).
@@ -590,23 +647,24 @@ export function ovhUpstreamModelId(id: string): string {
  *   name must never route to the surviving paid id
  */
 export const MODEL_ALIASES: Record<string, string> = {
- "dots-3-note-preview": "dots-studio/dots-3-note-preview:free",
  "nemotron-3-nano-omni": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
  "nemotron-3-ultra-550b": "nvidia/nemotron-3-ultra-550b-a55b:free",
  "nemotron-3.5-lightning": "nvidia/nemotron-3.5-lightning:free",
- "north-mini-code": "cohere/north-mini-code:free",
- "lfm-3": "liquid/lfm-3-1.7b:free",
  "glyph-cluster": "stealth/glyph-cluster",
  "mimo-v2.6-flash": "mimo-v2.6-flash-free",
  "nemotron-3.5-super-vl": "nemotron-3.5-super-vl-free",
  "deepseek-v4.1-flash": "deepseek-v4.1-flash-free",
  "hy4-flash": "hy4-flash-free",
  "iceman": "iceman-free",
+ "flint-v1.1": "flint-v1.1-free",
+ "subq-savant-1.4": "subq-savant-1.4-free",
+ "muse-ember-1.1": "muse-ember-1.1-free",
  "nemotron-3.5-super-vl-kilo": "nvidia/nemotron-3.5-super-vl:free",
  "kilo-auto": "kilo-auto/free",
  "openrouter": "openrouter/free",
- "ernie-5.5-flash": "baidu/ernie-5.5-flash-preview:free",
- "particle-1": "particle-ai/particle-1:free",
+ "solar-mini-4.5": "upstage/solar-mini-4-5-free",
+ "glm-5.3": "z-ai/glm-5.3:free",
+ "flint-v1.1-kilo": "recursive/flint-v1.1:free",
  // OVHcloud AI Endpoints — slash-free spellings of the `ovh-free/` ids.
  "gpt-oss-120b": "ovh-free/gpt-oss-120b",
  "gpt-oss-20b": "ovh-free/gpt-oss-20b",
@@ -656,7 +714,7 @@ export const OVH_MODEL_IDS = new Set<string>([
   .map(([alias]) => alias),
 ]);
 /**
- * Combined list of all 28 static free models (canonical)
+ * Combined list of all 29 static free models (canonical)
  */
 export const ALL_MODELS: ModelDef[] = [...OPENCODE_MODELS, ...KILO_MODELS, ...CLINE_MODELS, ...OVH_MODELS];
 

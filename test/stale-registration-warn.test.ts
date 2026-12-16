@@ -88,25 +88,29 @@ async function post(port: number, path: string, body: unknown): Promise<{ status
  return { status: res.status, text: await res.text() };
 }
 
-test("stale registration guard is dormant: no static model declares a non-chat api", async () => {
- // The guard's positive branch needs `knownDef.api` to differ from the path.
- // With the responses entries retired there is nothing left to trip it — if a
- // future entry declares one, this assertion fails and the guard's live
- // coverage must be restored alongside it.
+test("stale registration guard warns when a responses-declared static model arrives on chat", async () => {
  const declared = ALL_MODELS.filter((m) => m.api !== undefined && m.api !== "openai-completions");
- assert.deepEqual(declared.map((m) => m.id), [], "no static model may declare a non-chat api while the guard is untested end to end");
+ assert.deepEqual(declared.map((m) => m.id), ["subq-savant-1.4-free", "muse-ember-1.1-free"]);
 
  await withProxy(async (port) => {
   const before = warnCount();
-   // A stale host still holding the retired Cline id receives the same local
-   // catalog rejection as every other unknown model, without a stale-path warning.
-   const chat = await post(port, "/v1/chat/completions", { model: RETIRED_CLINE_MODEL, messages: [{ role: "user", content: "hi" }], stream: false });
-   assert.equal(chat.status, 400);
-   assert.equal(JSON.parse(chat.text).error.code, "model_not_found");
-   const messages = await post(port, "/v1/messages", { model: RETIRED_CLINE_MODEL, messages: [{ role: "user", content: "hi" }] });
-   assert.equal(messages.status, 400);
-   assert.equal(JSON.parse(messages.text).error.code, "model_not_found");
-  assert.equal(newWarnsSince(before).length, 0, "an id with no catalog definition must never warn");
+  // Positive branch: responses model sent to /v1/chat/completions warns once.
+  const wrongPath = await post(port, "/v1/chat/completions", { model: "muse-ember-1.1-free", messages: [{ role: "user", content: "hi" }], stream: false });
+  assert.equal(wrongPath.status, 200, "request still proxies after warning");
+  assert.ok(newWarnsSince(before).length >= 1, "mismatched responses model on chat must emit stale-registration warning");
+
+  // Matching responses path emits no warning.
+  const beforeMatch = warnCount();
+  const rightPath = await post(port, "/v1/responses", { model: "muse-ember-1.1-free", input: "hi", stream: false });
+  assert.equal(rightPath.status, 200);
+  assert.equal(newWarnsSince(beforeMatch).length, 0, "matching responses model on /v1/responses must not warn");
+
+  // Unknown retired Cline id receives local catalog 400 without a stale-path warning.
+  const beforeRetired = warnCount();
+  const chat = await post(port, "/v1/chat/completions", { model: RETIRED_CLINE_MODEL, messages: [{ role: "user", content: "hi" }], stream: false });
+  assert.equal(chat.status, 400);
+  assert.equal(JSON.parse(chat.text).error.code, "model_not_found");
+  assert.equal(newWarnsSince(beforeRetired).length, 0, "an id with no catalog definition must never warn");
  });
 });
 

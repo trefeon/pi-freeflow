@@ -320,14 +320,12 @@ test("F: buildProviderConfig emits the host-compatible provider contract", () =>
 		assert.equal(m.cost?.cacheWrite, 0);
 	}
 
- // No static entry declares a non-chat api since the responses lane's last
- // model retired (Cline Muse Spark 1.3, 2026-10-22). The responses compat
- // mapping stays wired for stale host registrations and future ids, so lock
- // it with a synthetic model — same pattern as the messages passthrough in F2.
-	assert.equal(
-		cfg.models.some((m) => m.api !== undefined && m.api !== "openai-completions"),
-		false,
-		"no static model may declare a non-chat api",
+ // Static Zen Responses entries (subq-savant-1.4-free, muse-ember-1.1-free)
+ // declare api: "openai-responses"; all other static models stay chat-completions.
+	assert.deepEqual(
+		cfg.models.filter((m) => m.api !== undefined && m.api !== "openai-completions").map((m) => m.id),
+		["subq-savant-1.4-free", "muse-ember-1.1-free"],
+		"only verified Zen responses models may declare a non-chat api",
 	);
 	const responsesCfg = buildProviderConfig(
 		[{
@@ -363,7 +361,7 @@ test("F: buildProviderConfig emits the host-compatible provider contract", () =>
 	assert.equal(responsesModel!.compat?.supportsDeveloperRole, undefined);
 
 	// known model: Kilo model with thinkingFormat
-	const kilo = cfg.models.find((m) => m.id === "dots-studio/dots-3-note-preview:free");
+	const kilo = cfg.models.find((m) => m.id === "upstage/solar-mini-4-5-free");
 	assert.ok(kilo, "kilo model must be present");
 	assert.equal(kilo!.compat?.thinkingFormat, "openrouter");
 	assert.equal(kilo!.compat?.supportsDeveloperRole, false);

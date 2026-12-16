@@ -483,12 +483,12 @@ test("parseKiloCatalogResponse admits an unknown free row and rejects paid, pric
 
 test("two-source refresh keeps static metadata authoritative and rejects unknown cross-source collisions", async () => {
 	fs.rmSync(CATALOG_CACHE_FILE, { force: true });
-	const staticKilo = ALL_MODELS.find((entry) => entry.id === "liquid/lfm-3-1.7b:free");
+	const staticKilo = ALL_MODELS.find((entry) => entry.id === "upstage/solar-mini-4-5-free");
 	assert.ok(staticKilo);
 	const result = await withFetch(async (url) => {
 		if (String(url) === KILO_CATALOG_URL) {
 			return new Response(JSON.stringify({ data: [
-				kiloRow("particle-ai/particle-1:free"),
+				kiloRow("lab/live-kilo-new:free"),
 				kiloRow("collision/free"),
 				kiloRow(staticKilo.id, { name: "Wrong live name", context_length: 1, top_provider: { max_completion_tokens: 1 } }),
 			] }), { status: 200 });
@@ -498,7 +498,7 @@ test("two-source refresh keeps static metadata authoritative and rejects unknown
 			{ id: "collision/free", name: "Collision" },
 		] }), { status: 200 });
 	}, () => refreshCatalog(true));
-	assert.ok(result.some((entry) => entry.id === "particle-ai/particle-1:free" && entry.source === "kilo"));
+	assert.ok(result.some((entry) => entry.id === "lab/live-kilo-new:free" && entry.source === "kilo"));
 	assert.ok(result.some((entry) => entry.id === "zen-new-free" && entry.source === "opencode"));
 	assert.equal(result.some((entry) => entry.id === "collision/free"), false);
 	assert.deepEqual(
@@ -506,7 +506,7 @@ test("two-source refresh keeps static metadata authoritative and rejects unknown
 		{ ...staticKilo, source: "kilo" },
 		"reviewed static metadata must beat the live row",
 	);
-	assert.equal(getActiveModelUpstream("particle-ai/particle-1:free"), "kilo");
+	assert.equal(getActiveModelUpstream("lab/live-kilo-new:free"), "kilo");
 });
 
 test("a Kilo 200 replaces only Kilo dynamics while a Zen failure retains Zen cache", async () => {
@@ -523,12 +523,12 @@ test("a Kilo 200 replaces only Kilo dynamics while a Zen failure retains Zen cac
 	}));
 	const result = await withFetch(async (url) => {
 		if (String(url) === KILO_CATALOG_URL) {
-			return new Response(JSON.stringify({ data: [kiloRow("particle-ai/particle-1:free")] }), { status: 200 });
+			return new Response(JSON.stringify({ data: [kiloRow("lab/live-kilo-new:free")] }), { status: 200 });
 		}
 		return new Response("down", { status: 503 });
 	}, () => refreshCatalog(false));
 	assert.ok(result.some((entry) => entry.id === zenCached.id), "unrelated Zen failure keeps its cached row");
-	assert.ok(result.some((entry) => entry.id === "particle-ai/particle-1:free"));
+	assert.ok(result.some((entry) => entry.id === "lab/live-kilo-new:free"));
 	assert.equal(result.some((entry) => entry.id === kiloCached.id), false, "successful Kilo listing replaces its old dynamics");
 	assert.equal(result.some((entry) => entry.id === withdrawn.id), false, "withdrawn Kilo dynamics disappear");
 	assert.equal(getLastCatalogRefreshStatus().opencode.outcome, "failed");

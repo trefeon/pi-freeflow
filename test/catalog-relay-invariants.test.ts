@@ -7,26 +7,34 @@ import { VERCEL_RELAY_WORKER, CLOUDFLARE_RELAY_WORKER, DENO_RELAY_SCRIPT } from 
 import { isSubstantial } from "../src/stream-pipe.ts";
 import { loadRelayCore } from "./_relay-core.ts";
 
-test("catalog 28 = 7 OpenCode + 12 Kilo + 1 Cline + 8 OVH", () => {
-	assert.equal(OPENCODE_MODELS.length, 7);
-	assert.equal(KILO_MODELS.length, 12);
+test("catalog 29 = 10 OpenCode + 10 Kilo + 1 Cline + 8 OVH", () => {
+	assert.equal(OPENCODE_MODELS.length, 10);
+	assert.equal(KILO_MODELS.length, 10);
 	assert.equal(CLINE_MODELS.length, 1);
 	assert.equal(OVH_MODELS.length, 8);
-	assert.equal(ALL_MODELS.length, 28);
-	assert.equal(new Set(ALL_MODELS.map((m) => m.id)).size, 28);
+	assert.equal(ALL_MODELS.length, 29);
+	assert.equal(new Set(ALL_MODELS.map((m) => m.id)).size, 29);
 });
 
 test("aliases deduplicated and wrong removed", () => {
  assert.equal(resolveCanonicalModelId("claude-sonnet-4.5-free"), "claude-sonnet-4.5-free");
  assert.equal(resolveCanonicalModelId("minimax-m2.1-free"), "minimax-m2.1-free");
  assert.equal(resolveCanonicalModelId("qwen3-coder-480b-free"), "qwen3-coder-480b-free");
- assert.equal(resolveCanonicalModelId("dots-3-note-preview:free"), "dots-3-note-preview:free");
- assert.equal(resolveCanonicalModelId("dots-3-note-preview"), "dots-studio/dots-3-note-preview:free");
+ assert.equal(resolveCanonicalModelId("dots-3-note-preview"), "dots-3-note-preview");
+ assert.equal(resolveCanonicalModelId("north-mini-code"), "north-mini-code");
+ assert.equal(resolveCanonicalModelId("lfm-3"), "lfm-3");
+ assert.equal(resolveCanonicalModelId("ernie-5.5-flash"), "ernie-5.5-flash");
+ assert.equal(resolveCanonicalModelId("particle-1"), "particle-1");
  assert.equal(resolveCanonicalModelId("nemotron-3.5-lightning"), "nvidia/nemotron-3.5-lightning:free");
  assert.equal(resolveCanonicalModelId("deepseek-v4.1-flash"), "deepseek-v4.1-flash-free");
- assert.equal(isKiloModel("dots-3-note-preview"), true);
+ assert.equal(isKiloModel("solar-mini-4.5"), true);
+ assert.equal(resolveCanonicalModelId("solar-mini-4.5"), "upstage/solar-mini-4-5-free");
+ assert.equal(resolveCanonicalModelId("glm-5.3"), "z-ai/glm-5.3:free");
+ assert.equal(resolveCanonicalModelId("flint-v1.1"), "flint-v1.1-free");
+ assert.equal(resolveCanonicalModelId("subq-savant-1.4"), "subq-savant-1.4-free");
+ assert.equal(resolveCanonicalModelId("muse-ember-1.1"), "muse-ember-1.1-free");
+ assert.equal(resolveCanonicalModelId("flint-v1.1-kilo"), "recursive/flint-v1.1:free");
  assert.equal(resolveCanonicalModelId("cline-super-vl"), "cline/nemotron-3.5-super-vl");
- assert.equal(resolveCanonicalModelId("lfm-3"), "liquid/lfm-3-1.7b:free");
  assert.equal(resolveCanonicalModelId("longcat"), "longcat");
  assert.equal(resolveCanonicalModelId("hy4-flash"), "hy4-flash-free");
  assert.equal(resolveCanonicalModelId("crouton"), "crouton");
@@ -35,7 +43,7 @@ test("aliases deduplicated and wrong removed", () => {
  assert.equal(resolveCanonicalModelId("tidepool"), "tidepool");
  assert.equal(resolveCanonicalModelId("beam"), "beam");
  assert.equal(resolveCanonicalModelId("flint"), "flint");
-	assert.equal(Object.keys(MODEL_ALIASES).length, 26);
+	assert.equal(Object.keys(MODEL_ALIASES).length, 27);
 });
 
 test("log rotation 10MB x10", () => {

@@ -252,6 +252,22 @@ export const DEAD_MODEL_IDS = new Set<string>([
  // answers HTTP 410 "Model flint-40b-free has been deprecated. Use flint-v1.1-free instead."
  // and is absent from live /inference/v1/models.
  "flint-40b-free",
+ // seaglass-alpha-free: deprecated upstream on OpenCode Zen (2026-12-12) —
+ // removed from live /inference/v1/models and answers HTTP 410 ModelDeprecated.
+ "seaglass-alpha-free",
+ // Retired from KiloCode Gateway free tier (2026-12-16) — absent from live
+ // /api/gateway/models and answer HTTP 404 (does not exist / currently unavailable).
+ "dots-studio/dots-3-note-preview:free",
+ "cohere/north-mini-code:free",
+ "liquid/lfm-3-1.7b:free",
+ "baidu/ernie-5.5-flash-preview:free",
+ "particle-ai/particle-1:free",
+ // ScaleDown toolcall routers on Kilo (2026-12-16): non-chat tool-choice-only
+ // models (HTTP 400 without tools, content: null with tools; supported_parameters
+ // lists only tool_choice and tools). Same exclusion class as jev-1.13-free and
+ // nvidia/nemotron-3.5-content-safety:free.
+ "scaledown/toolcall-fast:free",
+ "scaledown/toolcall:free",
 ]);
 /**
  * True when a model id must never enter the catalog: the reviewed static

@@ -45,14 +45,11 @@ test("all models have positive contextWindow and maxTokens", () => {
  }
 });
 
-test("no static model declares the responses api (the last one retired 2026-10-22)", () => {
- // The Zen muse-spark contributor ids went first (1.3 on 2026-10-17, 1.2 on
- // 2026-10-18), then Cline's Muse Spark 1.3 stopped resolving upstream on
- // 2026-10-22 (404 "Cline has no such model"). The static catalog is all
- // chat-completions now; the responses plumbing stays for stale caches and
- // future ids (translation is locked in tool-translation.test.ts, the stale
- // api repair in edges-catalog.test.ts).
- assert.equal(ALL_MODELS.filter((m) => m.api === "openai-responses").length, 0);
+test("static responses models are verified Zen responses ids; Cline stays chat-completions", () => {
+ assert.deepEqual(
+  ALL_MODELS.filter((m) => m.api === "openai-responses").map((m) => m.id),
+  ["subq-savant-1.4-free", "muse-ember-1.1-free"],
+ );
  assert.equal(getModelDef("cline-free/muse-spark-1.3-contributor"), undefined, "the retired Cline id must not resolve");
  const clineModel = getModelDef("cline/nemotron-3.5-super-vl");
  assert.ok(clineModel, "the surviving Cline model must resolve");
@@ -70,12 +67,13 @@ test("1M context window models are properly configured", () => {
 		"deepseek-v4.1-flash-free",
 		"nemotron-3.5-lightning-free",
 		"nemotron-3.5-super-vl-free",
+		"subq-savant-1.4-free",
+		"muse-ember-1.1-free",
 		"nvidia/nemotron-3-ultra-550b-a55b:free",
 		"nvidia/nemotron-3.5-lightning:free",
 		"nvidia/nemotron-3.5-super-vl:free",
+		"z-ai/glm-5.3:free",
 		"hy4-flash-free",
-		"baidu/ernie-5.5-flash-preview:free",
-		"particle-ai/particle-1:free",
 	];
 
  for (const id of oneMillionModels) {
@@ -95,11 +93,11 @@ test("1M context window models are properly configured", () => {
 });
 
 test("KiloCode upstream router distinguishes Kilo vs OpenCode", () => {
- assert.equal(isKiloModel("dots-studio/dots-3-note-preview:free"), true);
- assert.equal(getModelUpstream("dots-studio/dots-3-note-preview:free"), "kilo");
+ assert.equal(isKiloModel("upstage/solar-mini-4-5-free"), true);
+ assert.equal(getModelUpstream("upstage/solar-mini-4-5-free"), "kilo");
 
- assert.equal(isKiloModel("mimo-v2.5-free"), false);
- assert.equal(getModelUpstream("mimo-v2.5-free"), "opencode");
+ assert.equal(isKiloModel("mimo-v2.6-flash-free"), false);
+ assert.equal(getModelUpstream("mimo-v2.6-flash-free"), "opencode");
 });
 
 test("2026-09-22 and 2026-09-28 additions route to the correct upstream with verified metadata", () => {
@@ -154,8 +152,12 @@ test("2026-09-28 pruned models stay out of the static catalog", () => {
 
 test("model aliases resolve correctly to canonical IDs", () => {
  // clean slash-free aliases (single form, no :free duplicates)
- assert.equal(resolveCanonicalModelId("dots-3-note-preview"), "dots-studio/dots-3-note-preview:free");
- assert.equal(resolveCanonicalModelId("north-mini-code"), "cohere/north-mini-code:free");
+ assert.equal(resolveCanonicalModelId("solar-mini-4.5"), "upstage/solar-mini-4-5-free");
+ assert.equal(resolveCanonicalModelId("glm-5.3"), "z-ai/glm-5.3:free");
+ assert.equal(resolveCanonicalModelId("flint-v1.1"), "flint-v1.1-free");
+ assert.equal(resolveCanonicalModelId("subq-savant-1.4"), "subq-savant-1.4-free");
+ assert.equal(resolveCanonicalModelId("muse-ember-1.1"), "muse-ember-1.1-free");
+ assert.equal(resolveCanonicalModelId("flint-v1.1-kilo"), "recursive/flint-v1.1:free");
  assert.equal(resolveCanonicalModelId("nemotron-3.5-lightning"), "nvidia/nemotron-3.5-lightning:free");
  assert.equal(resolveCanonicalModelId("nemotron-3.5-lightning:free"), "nemotron-3.5-lightning:free");
  // space-bunny-free was deprecated upstream on 2026-10-20; its alias is gone too.
@@ -183,13 +185,13 @@ test("model aliases resolve correctly to canonical IDs", () => {
  assert.equal(resolveCanonicalModelId("iceman"), "iceman-free");
  assert.equal(resolveCanonicalModelId("inkling-2-small"), "inkling-2-small");
  assert.equal(resolveCanonicalModelId("tidepool"), "tidepool");
- assert.equal(resolveCanonicalModelId("lfm-3"), "liquid/lfm-3-1.7b:free");
+ assert.equal(resolveCanonicalModelId("lfm-3"), "lfm-3");
  // removed :free duplicate aliases must not be needed (canonical passthrough)
 
- const dotsAlias = getModelDef("dots-3-note-preview");
- assert.ok(dotsAlias);
- assert.equal(isKiloModel("dots-3-note-preview"), true);
- assert.equal(getModelUpstream("dots-3-note-preview"), "kilo");
+ const solarAlias = getModelDef("solar-mini-4.5");
+ assert.ok(solarAlias);
+ assert.equal(isKiloModel("solar-mini-4.5"), true);
+ assert.equal(getModelUpstream("solar-mini-4.5"), "kilo");
 
  const allRegistered = getAllRegisteredModels();
  assert.equal(allRegistered.length, ALL_MODELS.length);
@@ -198,7 +200,6 @@ test("model aliases resolve correctly to canonical IDs", () => {
 test("2026-10-22 additions: surviving Kilo entries and retired twins", () => {
 	const kiloLane: Array<[string, number, number, string[]]> = [
 		["nvidia/nemotron-3.5-super-vl:free", 1_000_000, 131_072, ["text", "image"]],
-		["liquid/lfm-3-1.7b:free", 262_144, 8_192, ["text"]],
 	];
 	for (const [id, ctx, max, input] of kiloLane) {
 		const m = getModelDef(id);
@@ -287,21 +288,21 @@ test("catalog spec lock: published/served ctx/max/reasoning per model", () => {
   "deepseek-v4.1-flash-free": { ctx: 1_048_576, max: 393_216, reasoning: true },
   "iceman-free": { ctx: 262_144, max: 131_072, reasoning: true },
   "hy4-flash-free": { ctx: 1_048_576, max: 65_536, reasoning: true },
+  "flint-v1.1-free": { ctx: 262_144, max: 262_144, reasoning: true },
+  "subq-savant-1.4-free": { ctx: 4_194_304, max: 4_194_304, reasoning: true },
+  "muse-ember-1.1-free": { ctx: 1_048_576, max: 270_000, reasoning: true },
   // KiloCode Gateway
-  "dots-studio/dots-3-note-preview:free": { ctx: 393_216, max: 262_144, reasoning: true },
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": { ctx: 262_144, max: 65_536, reasoning: true },
   "nvidia/nemotron-3-ultra-550b-a55b:free": { ctx: 1_000_000, max: 182_520, reasoning: true },
   "nvidia/nemotron-3.5-lightning:free": { ctx: 1_000_000, max: 235_929, reasoning: true },
-  "cohere/north-mini-code:free": { ctx: 256_000, max: 64_000, reasoning: true },
-  "liquid/lfm-3-1.7b:free": { ctx: 262_144, max: 8_192, reasoning: true },
   "kilo-auto/free": { ctx: 256_000, max: 10_000, reasoning: true },
   "openrouter/free": { ctx: 200_000, max: 65_536, reasoning: true },
   "stealth/glyph-cluster": { ctx: 256_000, max: 256_000, reasoning: true },
   "nvidia/nemotron-3.5-super-vl:free": { ctx: 1_000_000, max: 131_072, reasoning: true },
-  // Added 2026-11-17: live-verified Kilo free entries (HTTP 200, real tool
-  // calls, isFree true, $0 pricing) with the published free-row specs.
-  "baidu/ernie-5.5-flash-preview:free": { ctx: 1_024_000, max: 921_600, reasoning: true },
-  "particle-ai/particle-1:free": { ctx: 1_048_576, max: 131_072, reasoning: true },
+  // Added 2026-12-16: live Kilo free entries (isFree true, $0 pricing).
+  "upstage/solar-mini-4-5-free": { ctx: 524_288, max: 131_072, reasoning: true },
+  "z-ai/glm-5.3:free": { ctx: 1_048_576, max: 131_072, reasoning: true },
+  "recursive/flint-v1.1:free": { ctx: 262_144, max: 262_144, reasoning: true },
   // Cline direct-only (per-user pool — https://api.cline.bot)
   "cline/nemotron-3.5-super-vl": { ctx: 1_000_000, max: 131_072, reasoning: true },
   // OVHcloud AI Endpoints, keyless direct-only. Contexts are OVH's own
@@ -381,23 +382,29 @@ test("2026-10-16 issue #62: Nemotron 3.5 Super VL is a locked static entry", () 
  assert.equal(superVl.api, undefined);
 });
 
-test("2026-11-17 Kilo additions carry verified specs and reasoning maps", () => {
- // Live-verified from clean egress: HTTP 200 with real tool calls, isFree
- // true, $0 pricing, tool-capable. Both share the Kilo openrouter ladder.
- const kiloReasoningMap = {
-  off: null,
-  minimal: "minimal",
-  low: "low",
-  medium: "medium",
-  high: "high",
-  xhigh: "xhigh",
-  max: null,
- };
- const additions: Array<{ id: string; alias: string; ctx: number; max: number; input: string[] }> = [
-  { id: "baidu/ernie-5.5-flash-preview:free", alias: "ernie-5.5-flash", ctx: 1_024_000, max: 921_600, input: ["text"] },
-  { id: "particle-ai/particle-1:free", alias: "particle-1", ctx: 1_048_576, max: 131_072, input: ["text", "image"] },
+test("2026-12-16 Zen and Kilo catalog sync carries verified specs and retires dead ids", () => {
+ const zenAdditions = [
+  { id: "flint-v1.1-free", alias: "flint-v1.1", ctx: 262_144, max: 262_144, input: ["text"], api: undefined },
+  { id: "subq-savant-1.4-free", alias: "subq-savant-1.4", ctx: 4_194_304, max: 4_194_304, input: ["text", "image"], api: "openai-responses" },
+  { id: "muse-ember-1.1-free", alias: "muse-ember-1.1", ctx: 1_048_576, max: 270_000, input: ["text", "image"], api: "openai-responses" },
  ];
- for (const { id, alias, ctx, max, input } of additions) {
+ for (const { id, alias, ctx, max, input, api } of zenAdditions) {
+  const m = getModelDef(id);
+  assert.ok(m, `${id} exists`);
+  assert.equal(m!.contextWindow, ctx, `${id} contextWindow`);
+  assert.equal(m!.maxTokens, max, `${id} maxTokens`);
+  assert.equal(m!.reasoning, true, `${id} reasoning`);
+  assert.deepEqual(m!.input, input, `${id} input`);
+  assert.equal(m!.api, api, `${id} api`);
+  assert.equal(getModelUpstream(id), "opencode", `${id} routes to OpenCode`);
+  assert.equal(resolveCanonicalModelId(alias), id, `${alias} resolves to ${id}`);
+ }
+ const kiloAdditions = [
+  { id: "upstage/solar-mini-4-5-free", alias: "solar-mini-4.5", ctx: 524_288, max: 131_072, input: ["text"] },
+  { id: "z-ai/glm-5.3:free", alias: "glm-5.3", ctx: 1_048_576, max: 131_072, input: ["text"] },
+  { id: "recursive/flint-v1.1:free", alias: "flint-v1.1-kilo", ctx: 262_144, max: 262_144, input: ["text"] },
+ ];
+ for (const { id, alias, ctx, max, input } of kiloAdditions) {
   const m = getModelDef(id);
   assert.ok(m, `${id} exists`);
   assert.equal(m!.contextWindow, ctx, `${id} contextWindow`);
@@ -405,14 +412,21 @@ test("2026-11-17 Kilo additions carry verified specs and reasoning maps", () => 
   assert.equal(m!.reasoning, true, `${id} reasoning`);
   assert.deepEqual(m!.input, input, `${id} input`);
   assert.equal(m!.thinkingFormat, "openrouter", `${id} thinkingFormat`);
-  assert.deepEqual(m!.thinkingLevelMap, kiloReasoningMap, `${id} reasoning map`);
-  assert.equal(m!.api, undefined, `${id} stays chat-native (no api override)`);
   assert.equal(getModelUpstream(id), "kilo", `${id} must route to Kilo`);
   assert.equal(isKiloModel(id), true, `${id} must be recognized as a Kilo id`);
   assert.equal(isKiloModel(alias), true, `${alias} alias must be recognized as a Kilo id`);
   assert.equal(resolveCanonicalModelId(alias), id, `${alias} resolves to ${id}`);
   assert.equal(KILO_MODEL_IDS.has(id), true, `${id} in KILO_MODEL_IDS`);
   assert.equal(KILO_MODEL_IDS.has(alias), true, `${alias} in KILO_MODEL_IDS`);
+ }
+ for (const dead of [
+  "dots-studio/dots-3-note-preview:free",
+  "cohere/north-mini-code:free",
+  "liquid/lfm-3-1.7b:free",
+  "baidu/ernie-5.5-flash-preview:free",
+  "particle-ai/particle-1:free",
+ ]) {
+  assert.equal(getModelDef(dead), undefined, `retired Kilo id ${dead} must not resolve`);
  }
 });
 

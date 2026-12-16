@@ -40,7 +40,7 @@ src/
 ├── index.ts                 # Extension bootstrap, provider registration, lifecycle hooks
 ├── lease.ts                 # Client lease registry and heartbeat expiry for daemon retirement
 ├── logger.ts                # Structured, leveled, rotating file logger (10MB x 10)
-├── models.ts                # 28 bundled free model definitions and upstream mappings
+├── models.ts                # 29 bundled free model definitions and upstream mappings
 ├── opencode-fingerprint.ts  # Zen free-tier fingerprint enforcement + SSE stream aggregation
 ├── probe.ts                 # Relay reachability and egress-identity probes
 ├── proxy.ts                 # Loopback HTTP proxy server on 28180 with master/worker reuse
@@ -159,15 +159,15 @@ Runtime knobs, all read in `src/config.ts`. "Unset" means the default applies.
 | `PI_FREEFLOW_DAEMON_READY_TIMEOUT_MS` | `5000` | How long a client waits for a freshly spawned daemon to answer `/_health`. Raise it on a slow or heavily loaded host whose cold start can outlast the default. |
 | `PI_FREEFLOW_DAEMON_CONTROL_TIMEOUT_MS` | `3000` (Windows) / `1500` | Timeout for one loopback control call (attach/heartbeat/detach). |
 | `PI_FREEFLOW_DAEMON_WATCHDOG_MS` | `5000` | How often the client polls `/_health` for version + failed-SSE rate. |
-| `PI_FREEFLOW_OPENCODE_USER_AGENT` | live npm lookup | Pin the exact `opencode/<version>` UA (or bare version) sent upstream. |
+| `PI_FREEFLOW_OPENCODE_USER_AGENT` | live CLI release lookup (v2.5.1 fallback) | Pin a bare version, `opencode/<version>`, or full `opencode/<channel>/<version>/<client>` UA sent upstream. |
 | `PI_FREEFLOW_OPENCODE_VERSION_CACHE` | beside the update cache | Override the UA-probe cache file location. |
-| `PI_FREEFLOW_OPENCODE_UA_V2` | unset | When `1`, send the four-part `opencode/latest/<version>/cli` client identifier; a `channel/client` pair selects other four-part values. Unset keeps the default three-part identifier. |
+| `PI_FREEFLOW_OPENCODE_UA_V2` | unset | Customize the `channel/client` pair in the v2 `opencode/<channel>/<version>/<client>` UA (`1` uses `latest/cli`, which is already the default for 2.x+). |
 | `PI_FREEFLOW_OPENCODE_PROJECT` | `global` | Project header value. `cwd` hashes a working directory into a stable digest; `global` forces the global value. Any other value (including unset) keeps the legacy behavior: a threaded working directory hashes, otherwise `global` — the proxy never threads one, so the wire default stays `global`. |
 | `PI_FREEFLOW_OPENCODE_CWD` | unset | Working directory used for the project digest, and only when `PI_FREEFLOW_OPENCODE_PROJECT=cwd`. |
 | `PI_FREEFLOW_OPENCODE_EXTRA_HEADERS` | unset | Comma-separated caller headers to forward in addition to the built-in allowlist. Credentials, cookies, and hop-by-hop headers are always refused. |
 | `PI_FREEFLOW_ZEN_EMPTY_TOOLS` | unset | When `1`, tool-less Zen turns are sent with zero tools instead of the injected client roster. |
 | `PI_FREEFLOW_ZEN_KILO_FAILOVER` | unset | When `1`, a refused Zen turn silently fails over to a healthy Kilo model. |
-| `PI_FREEFLOW_ZEN_TRANSPORT` | unset | When `bun-sidecar`, Zen requests use the bundled Bun helper (Bun 1.1+ required), so the TLS ClientHello is Bun's; any failure falls back to the normal transport. Relay egress stays available: relays that answer `CONNECT` carry only the TCP leg while the Bun handshake stays local, and relays that cannot tunnel are skipped for this lane without a health mark. Starting a session with this variable set automatically replaces an idle background daemon started without it, and `/freeflow status` displays the active Zen transport mode and fallback reason when set. |
+| `PI_FREEFLOW_ZEN_TRANSPORT` | auto (Bun 1.1+ when present) | Selects the TLS stack for OpenCode Zen. By default (`auto` / unset), Zen uses Bun natively when the daemon runs under Bun, or automatically routes through the Bun sidecar when Bun 1.1+ is installed on `PATH` (degrading to Node fetch if Bun is absent). Set `node` to force Node fetch, or `bun-sidecar` to force the sidecar probe. Relays that answer `CONNECT` carry only the TCP leg while the Bun TLS handshake stays local. |
 | `PI_FREEFLOW_CLINE_POOL_FILE` | beside the relay state file | Override the per-user Cline login pool file. |
 | `PI_FREEFLOW_CLINE_WORKOS_CLIENT_ID` | bundled default | Override the Cline/WorkOS client id used for browser login. |
 

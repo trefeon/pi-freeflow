@@ -90,10 +90,10 @@ test("enrichModelDef declared fields win over wire aliases and heuristics", () =
 
 test("enrichModelDef kilocode source keeps :free suffix id and tags thinkingFormat", () => {
  const known = enrichModelDef(
-  { id: "dots-studio/dots-3-note-preview:free" },
+  { id: "nvidia/nemotron-3.5-super-vl:free" },
   "kilo",
  );
- assert.equal(known.id, "dots-studio/dots-3-note-preview:free");
+ assert.equal(known.id, "nvidia/nemotron-3.5-super-vl:free");
  assert.equal(known.source, "kilo");
  assert.equal(known.thinkingFormat, "openrouter");
  // Unknown kilo model with :free suffix — display name must not leak the suffix
@@ -326,7 +326,14 @@ test("isFreeCatalogId accepts -free, :free, /free and known ids, rejects paid an
 	assert.equal(isFreeCatalogId("recursive/flint-v1.0:free"), false, "discontinued 2026-11-09");
 	assert.equal(isFreeCatalogId("xingchen-agi/xing4.0-29b-a4b:free"), false, "discontinued 2026-11-09");
 	assert.equal(isFreeCatalogId("poolside/laguna-s-2.1:free"), false, "discontinued 2026-11-09");
-	assert.equal(isFreeCatalogId("liquid/lfm-3-1.7b:free"), true, "active Kilo free model");
+	assert.equal(isFreeCatalogId("liquid/lfm-3-1.7b:free"), false, "retired Kilo model 2026-12-16");
+	assert.equal(isFreeCatalogId("seaglass-alpha-free"), false, "deprecated Zen model 2026-12-12");
+	assert.equal(isFreeCatalogId("scaledown/toolcall-fast:free"), false, "non-chat tool-only Kilo model");
+	assert.equal(isFreeCatalogId("scaledown/toolcall:free"), false, "non-chat tool-only Kilo model");
+	assert.equal(isFreeCatalogId("upstage/solar-mini-4-5-free"), true, "active Kilo free model");
+	assert.equal(isFreeCatalogId("flint-v1.1-free"), true, "active Zen free model");
+	assert.equal(isFreeCatalogId("subq-savant-1.4-free"), true, "active Zen free model");
+	assert.equal(isFreeCatalogId("muse-ember-1.1-free"), true, "active Zen free model");
  assert.equal(isFreeCatalogId(""), false);
 });
 
@@ -431,12 +438,12 @@ test("a successful refresh migrates the legacy cache to per-source version 2 sna
   globalThis.fetch = async (url) => {
    if (String(url).includes("api.kilo.ai")) {
     return new Response(JSON.stringify({ data: [{
-     id: "particle-ai/particle-1:free",
-     name: "Particle AI: Particle-1 (free)",
+     id: "upstage/solar-mini-4-5-free",
+     name: "Upstage: Solar Mini 4.5 (free)",
      isFree: true,
      pricing: { prompt: "0", completion: "0" },
-     architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] },
-     context_length: 1_048_576,
+     architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+     context_length: 524_288,
      top_provider: { max_completion_tokens: 131_072 },
      supported_parameters: ["tools", "reasoning"],
     }] }), { status: 200, headers: { etag: "kilo-new" } });
@@ -445,7 +452,7 @@ test("a successful refresh migrates the legacy cache to per-source version 2 sna
   };
   const result = await refreshCatalog(true);
   assert.ok(result.some((entry) => entry.id === zen.id), "Zen 304 retains its classified legacy row");
-  assert.ok(result.some((entry) => entry.id === "particle-ai/particle-1:free"));
+  assert.ok(result.some((entry) => entry.id === "upstage/solar-mini-4-5-free"));
   const persisted = JSON.parse(fs.readFileSync(CATALOG_CACHE_FILE, "utf8")) as Record<string, unknown>;
   assert.equal(persisted.version, 2);
   assert.ok(persisted.sources && typeof persisted.sources === "object");

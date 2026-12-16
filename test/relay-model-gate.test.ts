@@ -17,7 +17,7 @@ import { clearSandboxFiles, withIsolatedSandboxFiles } from "./_sandbox-helpers.
 import { authHeaders } from "./_auth.ts";
 
 const ZEN_FREE = "nemotron-3.5-super-vl-free";
-const KILO_FREE = "dots-studio/dots-3-note-preview:free";
+const KILO_FREE = "upstage/solar-mini-4-5-free";
 const UNKNOWN_MODEL = "gpt-9-ultra-paid";
 const OVH_FREE = "ovh-free/gpt-oss-20b";
 

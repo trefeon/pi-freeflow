@@ -97,7 +97,7 @@ and the request still leaves through the relay's egress address.
 
 | Requirement | Detail |
 | :--- | :--- |
-| Bun transport | `PI_FREEFLOW_ZEN_TRANSPORT=bun-sidecar`; Bun 1.1+ on `PATH` (or `~/.bun/bin`) |
+| Bun transport | Auto-enabled when Bun 1.1+ is on `PATH` (or `~/.bun/bin`); `PI_FREEFLOW_ZEN_TRANSPORT=node` forces Node fetch |
 | Relay capability | The relay must answer `CONNECT host:443` with `2xx`. `x-relay-auth`, when the pool entry has one, rides the `CONNECT` request and is never forwarded to the upstream |
 | One URL per egress | Each pool entry is one tunnel and one upstream quota bucket; a URL that shares its platform egress with another buys nothing |
 | Fallback | If no relay tunnels, the request goes direct through the same Bun sidecar — the pool is skipped, never the fingerprint |

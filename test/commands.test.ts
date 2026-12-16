@@ -89,12 +89,12 @@ test("command spec: refresh reports partial source failure without claiming full
 		globalThis.fetch = async (url) => {
 			if (String(url).includes("api.kilo.ai")) {
 				return new Response(JSON.stringify({ data: [{
-					id: "particle-ai/particle-1:free",
-					name: "Particle AI: Particle-1 (free)",
+					id: "upstage/solar-mini-4-5-free",
+					name: "Upstage: Solar Mini 4.5 (free)",
 					isFree: true,
 					pricing: { prompt: "0", completion: "0" },
 					architecture: { input_modalities: ["text"], output_modalities: ["text"] },
-					context_length: 1_048_576,
+					context_length: 524_288,
 					top_provider: { max_completion_tokens: 131_072 },
 					supported_parameters: ["tools", "reasoning"],
 				}] }), { status: 200 });
@@ -110,7 +110,7 @@ test("command spec: refresh reports partial source failure without claiming full
 			assert.equal(final?.type, "warning");
 			assert.match(final?.message ?? "", /Partial catalog refresh/);
 			assert.match(final?.message ?? "", /Zen: HTTP 503/);
-			assert.ok(registered.some((model) => model.id === "particle-ai/particle-1:free"));
+			assert.ok(registered.some((model) => model.id === "upstage/solar-mini-4-5-free"));
 		} finally {
 			globalThis.fetch = realFetch;
 			setAliveCatalog(before);
