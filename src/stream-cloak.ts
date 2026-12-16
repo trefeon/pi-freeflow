@@ -547,7 +547,11 @@ export function rewriteChatBlock(
  cloak: StreamCloakOptions,
 ): string | null {
  const { data, hasData } = splitSseBlock(block);
- if (!hasData || data === undefined || data === "[DONE]") return block;
+ if (!hasData || data === undefined) return block;
+ if (data === "[DONE]") {
+  const flushed = flushBufferedToolArgs(state, cloak);
+  return flushed !== null ? `${flushed}${block}` : block;
+ }
  let parsed: Record<string, unknown>;
  try {
   const p: unknown = JSON.parse(data);
@@ -557,6 +561,10 @@ export function rewriteChatBlock(
   return block;
  }
  if (!Array.isArray(parsed.choices)) return block;
+ if (parsed.choices.length === 0 && parsed.usage) {
+  const flushed = flushBufferedToolArgs(state, cloak);
+  return flushed !== null ? `${flushed}${block}` : block;
+ }
  let changed = false;
  let allDeltasEmpty = true;
  for (const choice of parsed.choices) {
