@@ -18,8 +18,8 @@ jobs:
   check-models:
     name: Probe OpenCode Free Models
     runs-on: ubuntu-latest
-    # Worst case is 12 catalog models x (3 attempts x 25s probe timeout + 2s + 5s
-    # backoff) =~ 15 min plus install — a 15-min ceiling would kill the job and
+    # Worst case is 10 catalog models x (3 attempts x 25s probe timeout + 2s + 5s
+    # backoff) =~ 14 min plus install — a 15-min ceiling would kill the job and
     # swallow the alert exactly when a mass upstream hang needs it filed.
     timeout-minutes: 30
 
@@ -40,11 +40,18 @@ jobs:
           node-version: "lts/*"
           cache: "pnpm"
 
+      - name: Setup Bun (Zen native TLS transport)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Probe All OpenCode Free Tier Models
         id: probe
+        env:
+          PI_FREEFLOW_ZEN_TRANSPORT: bun-sidecar
         run: |
           set +e
           node --experimental-strip-types scripts/check-opencode-models.ts \

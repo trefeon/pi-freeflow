@@ -52,6 +52,7 @@ export const DEFAULT_CONFIG = {
    "https://raw.githubusercontent.com/anomalyco/opencode/dev/packages/schema/src/session-id.ts",
   ],
   "zen.mdx": [
+   "https://raw.githubusercontent.com/anomalyco/opencode/dev/services/site/src/docs/content/console/models.mdx",
    "https://raw.githubusercontent.com/anomalyco/opencode/dev/packages/web/src/content/docs/zen.mdx",
    "https://raw.githubusercontent.com/anomalyco/opencode/dev/docs/zen.mdx",
    "https://opencode.ai/docs/zen",
