@@ -1,15 +1,15 @@
 /**
  * Static model definitions and upstream routing catalogs for pi-freeflow
  *
- * Defines the 29 verified free models (live-verified 2026-12-16):
- * - 10 OpenCode Zen models (8 Chat Completions + 2 OpenAI Responses)
+ * Defines the 28 verified free models (live-verified 2026-12-24):
+ * - 9 OpenCode Zen models (8 Chat Completions + 1 OpenAI Responses)
  * - 10 KiloCode Keyless Gateway models (OpenRouter format)
  * - 1 Cline direct-only model (per-user pool; cline/nemotron-3.5-super-vl)
  * - 8 OVHcloud AI Endpoints models (keyless, direct-only)
  *
- * Static OpenAI Responses entries (`api: "openai-responses"`): Zen's
- * `subq-savant-1.4-free` and `muse-ember-1.1-free`, routed through
- * `/inference/openai/v1/responses` matching opencode v2.5.1.
+ * Static OpenAI Responses entry (`api: "openai-responses"`): Zen's
+ * `muse-ember-1.1-free`, routed through `/inference/openai/v1/responses`
+ * matching opencode v2.5.1.
  *
  * Spec policy (2026-10-22): a fixed model declares its highest well-known
  * spec. The canonical vendor sheet, the twin rows and the built-in catalog are
@@ -225,29 +225,6 @@ export const OPENCODE_MODELS: ModelDef[] = [
    high: "high",
    xhigh: "xhigh",
    max: null,
-  },
- },
- {
-  // Added 2026-12-16: live on Zen /inference/v1/models (recommended_api:
-  // responses, base_url: https://opencode.ai/inference/openai/v1) and verified
-  // HTTP 200 over Bun TLS. Published spec (models.dev subq/opencode/kilo/
-  // vercel): 4,194,304 ctx / 4,194,304 out, text + image (+ pdf upstream),
-  // effort ["low", "high", "max"].
-  id: "subq-savant-1.4-free",
-  name: "SubQ Savant 1.4 [OpenCode]",
-  api: "openai-responses",
-  reasoning: true,
-  contextWindow: 4_194_304,
-  maxTokens: 4_194_304,
-  input: ["text", "image"],
-  thinkingLevelMap: {
-   off: null,
-   minimal: null,
-   low: "low",
-   medium: null,
-   high: "high",
-   xhigh: null,
-   max: "max",
   },
  },
  {
@@ -657,7 +634,6 @@ export const MODEL_ALIASES: Record<string, string> = {
  "hy4-flash": "hy4-flash-free",
  "iceman": "iceman-free",
  "flint-v1.1": "flint-v1.1-free",
- "subq-savant-1.4": "subq-savant-1.4-free",
  "muse-ember-1.1": "muse-ember-1.1-free",
  "nemotron-3.5-super-vl-kilo": "nvidia/nemotron-3.5-super-vl:free",
  "kilo-auto": "kilo-auto/free",
@@ -714,7 +690,7 @@ export const OVH_MODEL_IDS = new Set<string>([
   .map(([alias]) => alias),
 ]);
 /**
- * Combined list of all 29 static free models (canonical)
+ * Combined list of all 28 static free models (canonical)
  */
 export const ALL_MODELS: ModelDef[] = [...OPENCODE_MODELS, ...KILO_MODELS, ...CLINE_MODELS, ...OVH_MODELS];
 

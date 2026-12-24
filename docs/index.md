@@ -4,7 +4,7 @@ layout: home
 
 hero:
   name: "pi-freeflow"
-  text: "29 free models. Up to 4M context. Zero API keys."
+  text: "28 free models. Up to 1M context. Zero API keys."
   tagline: "Thin OMP/Pi provider: model list + relay proxy + logs. Host pi-ai owns thinking & normalization."
   actions:
     - theme: brand
@@ -15,8 +15,8 @@ hero:
       link: https://github.com/trefeon/pi-freeflow
 
 features:
-  - title: "29 Curated Free Models"
-    details: 10 OpenCode Zen + 10 KiloCode Gateway + 1 Cline + 8 OVHcloud AI Endpoints in the verified baseline, plus compatible free Zen and Kilo models discovered automatically — up to 4M context, vision support, no API keys.
+  - title: "28 Curated Free Models"
+    details: 9 OpenCode Zen + 10 KiloCode Gateway + 1 Cline + 8 OVHcloud AI Endpoints in the verified baseline, plus compatible free Zen and Kilo models discovered automatically — up to 1M context, vision support, no API keys.
   - title: "BYO Relay Pool"
     details: Round-robin across your own relays — a self-hosted pool that runs many egress IPs on one small host, or Cloudflare Workers / Vercel Edge / Deno Deploy workers. Bun's TLS transport is enabled automatically when Bun 1.1+ is installed, so relays that support CONNECT carry OpenCode Zen too.
   - title: "Adaptive Failover"

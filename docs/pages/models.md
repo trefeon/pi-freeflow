@@ -1,12 +1,12 @@
 # Model Catalog & Upstream Routing
 
-pi-freeflow provides a **29-model bundled, verified baseline** across four upstream providers: **OpenCode Zen**, **KiloCode Gateway**, **Cline**, and **OVHcloud AI Endpoints**. Compatible free Zen and Kilo models can increase the live picker count without a package update.
+pi-freeflow provides a **28-model bundled, verified baseline** across four upstream providers: **OpenCode Zen**, **KiloCode Gateway**, **Cline**, and **OVHcloud AI Endpoints**. Compatible free Zen and Kilo models can increase the live picker count without a package update.
 
 ## Upstream Protocol Distinction
 
 ### OpenCode Zen — Responses API (`/v1/responses`)
 - **Endpoint**: `https://opencode.ai/inference/openai/v1/responses` (fallback `/inference/v1/responses`)
-- **Models**: 2 models (SubQ Savant 1.4, Muse Ember 1.1)
+- **Models**: 1 model (Muse Ember 1.1)
 - **Config**: `api: "openai-responses"`, stateless (`store: false`) with session/affinity headers matching OpenCode v2.5.1
 
 ### OpenCode Zen — Chat Completions (`/v1/chat/completions`)
@@ -37,9 +37,9 @@ pi-freeflow provides a **29-model bundled, verified baseline** across four upstr
 - **Routing**: direct or through the relay pool (`https://oai.endpoints.kepler.ai.cloud.ovh.net` allowlisted)
 - **Config**: `api: "openai-completions"`. Chat is the only upstream shape: OVH's responses endpoint rejects every array `input` with `422 input: data did not match any variant of untagged enum ResponseInput` and accepts only a bare string, so a responses-path request is translated to chat upstream and the answer mapped back — the same shape mapping the Cline lane uses.
 
-## Bundled 29 Model Specifications
+## Bundled 28 Model Specifications
 
-### OpenCode Zen (10 models)
+### OpenCode Zen (9 models)
 | Model ID | Context | Max Output | Thinking | Vision |
 | :--- | ---: | ---: | :--- | :--- |
 | `mimo-v2.6-flash-free` | 1,048,576 | 131,072 | minimal..xhigh | ❌ |
@@ -50,7 +50,6 @@ pi-freeflow provides a **29-model bundled, verified baseline** across four upstr
 | `iceman-free` | 262,144 | 131,072 | low, high, max | ❌ |
 | `hy4-flash-free` | 1,048,576 | 65,536 | high | ✅ |
 | `flint-v1.1-free` | 262,144 | 262,144 | minimal..xhigh | ❌ |
-| `subq-savant-1.4-free` (Responses) | 4,194,304 | 4,194,304 | low, high, max | ✅ |
 | `muse-ember-1.1-free` (Responses) | 1,048,576 | 270,000 | minimal..max | ✅ |
 
 ### KiloCode Gateway (10-model bundled baseline)
@@ -133,7 +132,7 @@ When a model is available under multiple twin names (e.g. `deepseek-v4.1-flash-f
 
 | Upstream | Models | Host | Wire Protocol | Auth |
 | :--- | :---: | :--- | :--- | :--- |
-| **OpenCode Zen** | 10 | `opencode.ai/inference` | `/inference/openai/v1` (8 Chat + 2 Responses; `/inference/v1` fallback) | `Bearer public` |
+| **OpenCode Zen** | 9 | `opencode.ai/inference` | `/inference/openai/v1` (8 Chat + 1 Responses; `/inference/v1` fallback) | `Bearer public` |
 | **KiloCode Gateway** | 10 baseline + discovered | `api.kilo.ai` | `/api/gateway/chat/completions` | Keyless |
 | **Cline** | 1 | `api.cline.bot` | `/api/v1/chat/completions` | Per-user login (`/freeflow cline login`) |
 | **OVHcloud AI Endpoints** | 8 | `oai.endpoints.kepler.ai.cloud.ovh.net` | `/v1/chat/completions` (responses path translated) | Keyless, anonymous |

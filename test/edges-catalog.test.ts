@@ -332,7 +332,7 @@ test("isFreeCatalogId accepts -free, :free, /free and known ids, rejects paid an
 	assert.equal(isFreeCatalogId("scaledown/toolcall:free"), false, "non-chat tool-only Kilo model");
 	assert.equal(isFreeCatalogId("upstage/solar-mini-4-5-free"), true, "active Kilo free model");
 	assert.equal(isFreeCatalogId("flint-v1.1-free"), true, "active Zen free model");
-	assert.equal(isFreeCatalogId("subq-savant-1.4-free"), true, "active Zen free model");
+	assert.equal(isFreeCatalogId("subq-savant-1.4-free"), false, "deprecated Zen model 2026-12-24");
 	assert.equal(isFreeCatalogId("muse-ember-1.1-free"), true, "active Zen free model");
  assert.equal(isFreeCatalogId(""), false);
 });

@@ -7,13 +7,13 @@ import { VERCEL_RELAY_WORKER, CLOUDFLARE_RELAY_WORKER, DENO_RELAY_SCRIPT } from 
 import { isSubstantial } from "../src/stream-pipe.ts";
 import { loadRelayCore } from "./_relay-core.ts";
 
-test("catalog 29 = 10 OpenCode + 10 Kilo + 1 Cline + 8 OVH", () => {
-	assert.equal(OPENCODE_MODELS.length, 10);
+test("catalog 28 = 9 OpenCode + 10 Kilo + 1 Cline + 8 OVH", () => {
+	assert.equal(OPENCODE_MODELS.length, 9);
 	assert.equal(KILO_MODELS.length, 10);
 	assert.equal(CLINE_MODELS.length, 1);
 	assert.equal(OVH_MODELS.length, 8);
-	assert.equal(ALL_MODELS.length, 29);
-	assert.equal(new Set(ALL_MODELS.map((m) => m.id)).size, 29);
+	assert.equal(ALL_MODELS.length, 28);
+	assert.equal(new Set(ALL_MODELS.map((m) => m.id)).size, 28);
 });
 
 test("aliases deduplicated and wrong removed", () => {
@@ -31,7 +31,7 @@ test("aliases deduplicated and wrong removed", () => {
  assert.equal(resolveCanonicalModelId("solar-mini-4.5"), "upstage/solar-mini-4-5-free");
  assert.equal(resolveCanonicalModelId("glm-5.3"), "z-ai/glm-5.3:free");
  assert.equal(resolveCanonicalModelId("flint-v1.1"), "flint-v1.1-free");
- assert.equal(resolveCanonicalModelId("subq-savant-1.4"), "subq-savant-1.4-free");
+	assert.equal(resolveCanonicalModelId("subq-savant-1.4"), "subq-savant-1.4");
  assert.equal(resolveCanonicalModelId("muse-ember-1.1"), "muse-ember-1.1-free");
  assert.equal(resolveCanonicalModelId("flint-v1.1-kilo"), "recursive/flint-v1.1:free");
  assert.equal(resolveCanonicalModelId("cline-super-vl"), "cline/nemotron-3.5-super-vl");
@@ -43,7 +43,7 @@ test("aliases deduplicated and wrong removed", () => {
  assert.equal(resolveCanonicalModelId("tidepool"), "tidepool");
  assert.equal(resolveCanonicalModelId("beam"), "beam");
  assert.equal(resolveCanonicalModelId("flint"), "flint");
-	assert.equal(Object.keys(MODEL_ALIASES).length, 27);
+	assert.equal(Object.keys(MODEL_ALIASES).length, 26);
 });
 
 test("log rotation 10MB x10", () => {

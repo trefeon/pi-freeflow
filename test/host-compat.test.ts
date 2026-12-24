@@ -320,11 +320,11 @@ test("F: buildProviderConfig emits the host-compatible provider contract", () =>
 		assert.equal(m.cost?.cacheWrite, 0);
 	}
 
- // Static Zen Responses entries (subq-savant-1.4-free, muse-ember-1.1-free)
- // declare api: "openai-responses"; all other static models stay chat-completions.
+ // Static Zen Responses entry (muse-ember-1.1-free) declares api: "openai-responses";
+ // all other static models stay chat-completions.
 	assert.deepEqual(
 		cfg.models.filter((m) => m.api !== undefined && m.api !== "openai-completions").map((m) => m.id),
-		["subq-savant-1.4-free", "muse-ember-1.1-free"],
+		["muse-ember-1.1-free"],
 		"only verified Zen responses models may declare a non-chat api",
 	);
 	const responsesCfg = buildProviderConfig(
