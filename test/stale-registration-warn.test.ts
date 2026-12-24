@@ -90,7 +90,7 @@ async function post(port: number, path: string, body: unknown): Promise<{ status
 
 test("stale registration guard warns when a responses-declared static model arrives on chat", async () => {
  const declared = ALL_MODELS.filter((m) => m.api !== undefined && m.api !== "openai-completions");
- assert.deepEqual(declared.map((m) => m.id), ["subq-savant-1.4-free", "muse-ember-1.1-free"]);
+assert.deepEqual(declared.map((m) => m.id), ["muse-ember-1.1-free"]);
 
  await withProxy(async (port) => {
   const before = warnCount();

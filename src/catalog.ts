@@ -268,6 +268,10 @@ export const DEAD_MODEL_IDS = new Set<string>([
  // nvidia/nemotron-3.5-content-safety:free.
  "scaledown/toolcall-fast:free",
  "scaledown/toolcall:free",
+ // subq-savant-1.4-free: deprecated upstream on OpenCode Zen (2026-12-24, issue #152) —
+ // absent from /inference/v1/models, /inference/openai/v1/models and /zen/v1/models
+ // (145 models each) and answers HTTP 410 ModelDeprecated on POST responses.
+ "subq-savant-1.4-free",
 ]);
 /**
  * True when a model id must never enter the catalog: the reviewed static

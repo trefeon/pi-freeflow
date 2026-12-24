@@ -48,7 +48,7 @@ test("all models have positive contextWindow and maxTokens", () => {
 test("static responses models are verified Zen responses ids; Cline stays chat-completions", () => {
  assert.deepEqual(
   ALL_MODELS.filter((m) => m.api === "openai-responses").map((m) => m.id),
-  ["subq-savant-1.4-free", "muse-ember-1.1-free"],
+  ["muse-ember-1.1-free"],
  );
  assert.equal(getModelDef("cline-free/muse-spark-1.3-contributor"), undefined, "the retired Cline id must not resolve");
  const clineModel = getModelDef("cline/nemotron-3.5-super-vl");
@@ -67,7 +67,6 @@ test("1M context window models are properly configured", () => {
 		"deepseek-v4.1-flash-free",
 		"nemotron-3.5-lightning-free",
 		"nemotron-3.5-super-vl-free",
-		"subq-savant-1.4-free",
 		"muse-ember-1.1-free",
 		"nvidia/nemotron-3-ultra-550b-a55b:free",
 		"nvidia/nemotron-3.5-lightning:free",
@@ -155,7 +154,7 @@ test("model aliases resolve correctly to canonical IDs", () => {
  assert.equal(resolveCanonicalModelId("solar-mini-4.5"), "upstage/solar-mini-4-5-free");
  assert.equal(resolveCanonicalModelId("glm-5.3"), "z-ai/glm-5.3:free");
  assert.equal(resolveCanonicalModelId("flint-v1.1"), "flint-v1.1-free");
- assert.equal(resolveCanonicalModelId("subq-savant-1.4"), "subq-savant-1.4-free");
+ assert.equal(resolveCanonicalModelId("subq-savant-1.4"), "subq-savant-1.4");
  assert.equal(resolveCanonicalModelId("muse-ember-1.1"), "muse-ember-1.1-free");
  assert.equal(resolveCanonicalModelId("flint-v1.1-kilo"), "recursive/flint-v1.1:free");
  assert.equal(resolveCanonicalModelId("nemotron-3.5-lightning"), "nvidia/nemotron-3.5-lightning:free");
@@ -289,7 +288,6 @@ test("catalog spec lock: published/served ctx/max/reasoning per model", () => {
   "iceman-free": { ctx: 262_144, max: 131_072, reasoning: true },
   "hy4-flash-free": { ctx: 1_048_576, max: 65_536, reasoning: true },
   "flint-v1.1-free": { ctx: 262_144, max: 262_144, reasoning: true },
-  "subq-savant-1.4-free": { ctx: 4_194_304, max: 4_194_304, reasoning: true },
   "muse-ember-1.1-free": { ctx: 1_048_576, max: 270_000, reasoning: true },
   // KiloCode Gateway
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": { ctx: 262_144, max: 65_536, reasoning: true },
@@ -385,7 +383,6 @@ test("2026-10-16 issue #62: Nemotron 3.5 Super VL is a locked static entry", () 
 test("2026-12-16 Zen and Kilo catalog sync carries verified specs and retires dead ids", () => {
  const zenAdditions = [
   { id: "flint-v1.1-free", alias: "flint-v1.1", ctx: 262_144, max: 262_144, input: ["text"], api: undefined },
-  { id: "subq-savant-1.4-free", alias: "subq-savant-1.4", ctx: 4_194_304, max: 4_194_304, input: ["text", "image"], api: "openai-responses" },
   { id: "muse-ember-1.1-free", alias: "muse-ember-1.1", ctx: 1_048_576, max: 270_000, input: ["text", "image"], api: "openai-responses" },
  ];
  for (const { id, alias, ctx, max, input, api } of zenAdditions) {
@@ -683,4 +680,12 @@ test("2026-12-11 Zen sync: retire beam-free and flint-40b-free (issue #146)", ()
 	assert.equal(resolveCanonicalModelId("flint"), "flint");
 	assert.equal(MODEL_MAP.has("beam"), false);
 	assert.equal(MODEL_MAP.has("flint"), false);
+});
+
+test("2026-12-24 Zen sync: retire subq-savant-1.4-free and its alias (issue #152)", () => {
+	assert.equal(MODEL_MAP.get("subq-savant-1.4-free"), undefined);
+	assert.equal(ALL_MODELS.some((m) => m.id === "subq-savant-1.4-free"), false);
+	assert.ok(DEAD_MODEL_IDS.has("subq-savant-1.4-free"), "dead-listed so caches cannot revive it");
+	assert.equal(resolveCanonicalModelId("subq-savant-1.4"), "subq-savant-1.4");
+	assert.equal(MODEL_MAP.has("subq-savant-1.4"), false);
 });
