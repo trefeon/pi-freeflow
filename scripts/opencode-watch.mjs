@@ -381,11 +381,6 @@ export function detectDrift(state, liveData) {
 
   if (stale) {
    staleFiles.push(file);
-   if (CRITICAL_FILES.includes(file)) {
-    hasDrift = true;
-    criticalDrift = true;
-    summary.push(`Critical file \`${file}\` is unavailable / stale`);
-   }
    continue;
   }
 
@@ -692,7 +687,8 @@ export async function collectLiveData(options = {}) {
   githubToken: options.githubToken,
  });
 
- // 2. Schema files (fail-open per file: unknown marker, never an error string SHA)
+ // 2. Schema files (record unknown per file, never an error string SHA; runWatch
+ // routes an unavailable critical file to the upstream infra path)
  const fileShas = {};
  const fileFetchErrors = {};
  for (const [filename, urls] of Object.entries(schemaConfig)) {
@@ -741,6 +737,16 @@ export function generateInfraReport(error, phase) {
  return lines.join("\n");
 }
 
+/** Critical schema files whose live SHA is missing or unknown. */
+function unavailableCriticalFiles(liveData) {
+ const fileShas =
+  liveData && typeof liveData.fileShas === "object" && liveData.fileShas !== null ? liveData.fileShas : {};
+ return CRITICAL_FILES.filter((file) => {
+  const sha = fileShas[file];
+  return typeof sha !== "string" || sha.length === 0;
+ });
+}
+
 /**
  * Main watch runner function.
  * @param {object} [options]
@@ -768,6 +774,10 @@ export async function runWatch(options = {}) {
  let liveData;
  try {
   liveData = options.mockLiveData || (await collectLiveData(options));
+  const unavailable = unavailableCriticalFiles(liveData);
+  if (unavailable.length > 0) {
+   throw new Error(`Critical upstream schema file(s) unavailable: ${unavailable.join(", ")}`);
+  }
  } catch (err) {
   const reportMarkdown = generateInfraReport(err, "upstream");
   if (options.output) {

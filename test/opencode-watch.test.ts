@@ -326,6 +326,21 @@ test("detectDrift treats unknown file SHAs as stale, never as drift", () => {
 	assert.ok(!result.summary.some((s: string) => s.includes("zen.mdx")));
 });
 
+test("detectDrift treats an unavailable critical file as stale, never as drift", () => {
+	const liveData = {
+		latestRelease: BASELINE_STATE.lastRelease,
+		fileShas: { ...BASELINE_STATE.fileShas, "identifier.ts": null },
+		freeModels: [...BASELINE_STATE.freeModels],
+	};
+	const result = detectDrift(BASELINE_STATE, liveData);
+	assert.equal(result.hasDrift, false);
+	assert.equal(result.criticalDrift, false);
+	assert.equal(result.fileShas["identifier.ts"].changed, false);
+	assert.equal(result.fileShas["identifier.ts"].stale, true);
+	assert.deepEqual(result.staleFiles, ["identifier.ts"]);
+	assert.ok(!result.summary.some((s: string) => s.includes("identifier.ts")));
+});
+
 test("detectDrift carries free-model candidates without flagging drift", () => {
 	const liveData = {
 		latestRelease: BASELINE_STATE.lastRelease,
@@ -591,6 +606,36 @@ test("runWatch exit-code matrix: 0 in sync, 1 only on critical drift, 0 on infor
 		assert.equal(critical.exitCode, 1);
 		assert.equal(critical.driftResult.criticalDrift, true);
 		assert.ok(critical.reportMarkdown.includes("🚨"));
+	});
+});
+
+test("runWatch treats an unavailable critical file as upstream infra, not drift", async () => {
+	await withTempDir(async (dir) => {
+		const statePath = await writeState(dir, BASELINE_STATE);
+		const before = await fs.readFile(statePath, "utf8");
+		const reportPath = path.join(dir, "drift-report.md");
+		await assert.rejects(
+			runWatch({
+				stateFile: statePath,
+				advance: true,
+				output: reportPath,
+				mockLiveData: {
+					latestRelease: "v1.19.0",
+					fileShas: { ...BASELINE_STATE.fileShas, "identifier.ts": null },
+					freeModels: [...BASELINE_STATE.freeModels],
+				},
+			}),
+			(err: unknown) =>
+				err instanceof InfraError &&
+				(err as InfraError).exitCode === 2 &&
+				/identifier\.ts/.test((err as Error).message),
+		);
+		const report = await fs.readFile(reportPath, "utf8");
+		assert.ok(report.includes("Infra Failure"));
+		assert.ok(report.includes("upstream"));
+		assert.ok(report.includes("identifier.ts"));
+		assert.ok(!report.includes("CRITICAL WARNING"), "unavailable critical file must not be classified as drift");
+		assert.equal(await fs.readFile(statePath, "utf8"), before, "unavailable critical file must not advance the baseline");
 	});
 });
 

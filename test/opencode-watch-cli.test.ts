@@ -68,6 +68,8 @@ type Fixture = {
 	state?: Record<string, unknown>;
 	/** Bodies served to the watcher; the state baseline always uses SCHEMA_BODIES. */
 	liveSchemaBodies?: Record<string, string>;
+	/** Schema files whose fetch fails; all schema URLs stay stubbed to throw. */
+	failedSchema?: string[];
 	freeModels?: string[];
 };
 
@@ -90,8 +92,11 @@ function stageRun(
 	fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n");
 
 	const liveSchemaBodies = { ...SCHEMA_BODIES, ...options.fixture?.liveSchemaBodies };
+	const failedSchema = new Set(options.fixture?.failedSchema ?? []);
 	const fixtures: Record<string, string> = { [RELEASE_URL]: JSON.stringify({ tag_name: liveRelease }) };
-	for (const [name, url] of Object.entries(SCHEMA_URLS)) fixtures[url] = liveSchemaBodies[name];
+	for (const [name, url] of Object.entries(SCHEMA_URLS)) {
+		if (!failedSchema.has(name)) fixtures[url] = liveSchemaBodies[name];
+	}
 	fixtures[MODELS_URL] = JSON.stringify({
 		data: [...freeModels.map((id) => ({ id })), { id: "claude-opus-4-1" }],
 	});
@@ -183,6 +188,24 @@ test("CLI --check exits 1 and writes the critical report when identifier.ts chan
 		assert.match(report, /OpenCode Upstream Drift Detected/);
 		assert.match(report, /CRITICAL WARNING/);
 		assert.match(report, /identifier\.ts/);
+	});
+});
+
+test("CLI exits 2 with an upstream infra report when a critical schema file is unavailable", () => {
+	withTempDir("pff-cli-critical-unavailable-", (dir) => {
+		const staged = stageRun(dir, {
+			fixture: { liveRelease: "v1.18.32", failedSchema: ["identifier.ts"] },
+		});
+		const before = fs.readFileSync(staged.stateFile, "utf8");
+		const run = runCli(dir, ["--check", "--advance", "--state", "state.json", "--output", "drift-report.md"], staged);
+		assert.equal(run.status, 2, `${run.stdout}${run.stderr}`);
+		assert.match(run.stderr, /OpenCode Watcher Infra Failure/);
+		assert.match(run.stderr, /Critical upstream schema file\(s\) unavailable: identifier\.ts/);
+		assert.match(run.stderr, /Phase:\*\* `upstream`/);
+		const report = fs.readFileSync(path.join(dir, "drift-report.md"), "utf8");
+		assert.match(report, /Infra Failure/);
+		assert.doesNotMatch(report, /CRITICAL WARNING/);
+		assert.equal(fs.readFileSync(staged.stateFile, "utf8"), before, "an unavailable critical file must not advance state");
 	});
 });
 
