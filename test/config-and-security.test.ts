@@ -196,6 +196,44 @@ test("OpenCode IDs match the upstream identifier algorithm vectors", () => {
  assert.ok(/^[0-9a-f]{12}[0-9A-Za-z]{14}$/.test(reverse), `descending identifier shape: ${reverse}`);
 });
 
+test("OpenCode IDs match the upstream overflow-safe identifier fixtures", () => {
+ // Upstream packages/cli-rs/parity/fixtures/F.3/identifier.json: each
+ // entry mints `repeat` IDs and checks the last 12-char time+counter prefix.
+ const cases: Array<[boolean, number, number, string]> = [
+  [false, 1_717_171_717_000, 1, "fcf690388001"],
+  [false, 1_717_171_717_000, 1, "fcf690388002"],
+  [true, 1_717_171_717_000, 1, "03096fc77ffc"],
+  [true, 1_717_171_717_001, 1, "03096fc76ffe"],
+  [false, 1_717_171_717_000, 1, "fcf690388001"],
+  [false, 0, 1, "000000000001"],
+  [true, 0, 1, "fffffffffffd"],
+  [false, 1_800_000_000_123, 4096, "3185c507c001"],
+  [false, 1_800_000_000_123, 1, "3185c507c002"],
+  [true, 1_800_000_000_123, 3, "ce7a3af83ffa"],
+  [false, 68_719_476_735, 1, "fffffffff001"],
+ ];
+ for (const [descending, timestamp, repeat, prefix] of cases) {
+  let id = "";
+  for (let i = 0; i < repeat; i++) id = createOpenCodeId(descending, timestamp);
+  assert.equal(id.slice(0, 12), prefix, `descending=${descending} timestamp=${timestamp} repeat=${repeat}`);
+ }
+});
+
+test("OpenCode IDs keep order when one millisecond overflows the counter", () => {
+ for (const descending of [false, true]) {
+  const timestamp = 1_800_000_000_000 + (descending ? 10 : 0);
+  const prefixes = [
+   ...Array.from({ length: 5000 }, () => createOpenCodeId(descending, timestamp)),
+   createOpenCodeId(descending, timestamp + 1),
+   createOpenCodeId(descending, timestamp + 1),
+   createOpenCodeId(descending, timestamp + 2),
+  ].map((id) => id.slice(0, 12));
+  const sorted = [...prefixes].sort();
+  assert.equal(new Set(prefixes).size, prefixes.length, "prefixes stay unique past the 12-bit counter");
+  assert.deepEqual(prefixes, descending ? sorted.reverse() : sorted, "creation order matches prefix order");
+ }
+});
+
 test("OpenCode UA floor and normalization", () => {
  assert.equal(OPENCODE_VERSION_FLOOR, "1.17.0");
  assert.ok(isSupportedOpenCodeVersion("1.17.0"), "floor itself is supported");

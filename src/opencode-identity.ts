@@ -426,24 +426,33 @@ export function openCodeProjectForCwd(cwd: string): string {
 }
 
 const ID_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-let idTimestamp = 0;
+let idLastTimestamp = 0;
+let idLastTime = 0;
 let idCounter = 0;
 
 /**
  * Generate a 26-character OpenCode-compatible identifier.
- * Matches packages/schema/src/identifier.ts in anomalyco/opencode:
+ * Matches packages/schema/src/identifier.ts in anomalyco/opencode, including
+ * the counter-overflow ordering fix:
  * 12 hex characters encoding inverted (descending) or direct (ascending)
- * timestamp (BigInt(timestamp) * 0x1000n + counter, ~ when descending),
- * followed by 14 random base62 characters.
+ * timestamp (BigInt(encodedMs) * 0x1000n + counter, ~ when descending),
+ * followed by 14 random base62 characters. When one millisecond mints more
+ * than 4095 IDs the 12-bit counter would spill into the timestamp bits, so
+ * the encoded millisecond advances ahead of the clock instead.
  */
 export function createOpenCodeId(descending: boolean, timestamp = Date.now()): string {
- if (timestamp !== idTimestamp) {
-  idTimestamp = timestamp;
+ if (timestamp < idLastTimestamp || timestamp > idLastTime) {
+  idLastTime = timestamp;
+  idCounter = 0;
+ }
+ idLastTimestamp = timestamp;
+ if (idCounter === 0xfff) {
+  idLastTime++;
   idCounter = 0;
  }
  idCounter++;
 
- const current = BigInt(timestamp) * 0x1000n + BigInt(idCounter);
+ const current = BigInt(idLastTime) * 0x1000n + BigInt(idCounter);
  const value = descending ? ~current : current;
  const time = Array.from({ length: 6 }, (_, index) =>
   Number((value >> BigInt(40 - 8 * index)) & 0xffn)
@@ -456,7 +465,7 @@ export function createOpenCodeId(descending: boolean, timestamp = Date.now()): s
 
 // Upstream v1.19.4 refactored `SessionID.create` to compose the prefix itself
 // (`schema.make("ses_" + descending())` in packages/schema/src/session-id.ts).
-// The identifier generator is unchanged, so this call is still byte-for-byte
+// The session prefix is unchanged, so this call stays byte-for-byte
 // equivalent: `ses_` + 12 hex timestamp chars + 14 base62 random chars.
 export function createOpenCodeSessionId(timestamp = Date.now()): string {
  return `ses_${createOpenCodeId(true, timestamp)}`;
