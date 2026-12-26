@@ -547,7 +547,11 @@ export function rewriteChatBlock(
  cloak: StreamCloakOptions,
 ): string | null {
  const { data, hasData } = splitSseBlock(block);
- if (!hasData || data === undefined || data === "[DONE]") return block;
+ if (!hasData || data === undefined) return block;
+ if (data === "[DONE]") {
+  const flushed = flushBufferedToolArgs(state, cloak);
+  return flushed !== null ? `${flushed}${block}` : block;
+ }
  let parsed: Record<string, unknown>;
  try {
   const p: unknown = JSON.parse(data);
@@ -557,6 +561,10 @@ export function rewriteChatBlock(
   return block;
  }
  if (!Array.isArray(parsed.choices)) return block;
+ if (parsed.choices.length === 0 && parsed.usage) {
+  const flushed = flushBufferedToolArgs(state, cloak);
+  return flushed !== null ? `${flushed}${block}` : block;
+ }
  let changed = false;
  let allDeltasEmpty = true;
  for (const choice of parsed.choices) {
@@ -571,6 +579,15 @@ export function rewriteChatBlock(
   }
   const delta = c.delta;
   if (!delta || typeof delta !== "object" || Array.isArray(delta)) {
+   if (c.finish_reason) {
+    const syntheticDelta: Record<string, unknown> = {};
+    const flushedKeys = new Set<string>();
+    const flushedEntries = new Set<Record<string, unknown>>();
+    if (flushChatTerminalToolCalls(syntheticDelta, state, cloak, flushedKeys, flushedEntries)) {
+     c.delta = syntheticDelta;
+     changed = true;
+    }
+   }
    if (c.finish_reason || c.text || c.logprobs) allDeltasEmpty = false;
    continue;
   }
@@ -654,6 +671,24 @@ export function rewriteChatBlock(
     }
     call.dropped = false;
     if (isRepairableTool(toolName, cloak.argSchemas) && !call.flushed && !flushedKeys.has(key)) {
+     if (c.finish_reason) {
+      // Terminal chunk carrying a brand-new repairable call: repair in place
+      // instead of buffering it after the terminal flush already ran.
+      call.flushed = true;
+      call.buffered = false;
+      call.args = "";
+      if (fnRec && typeof fnRec.arguments === "string") {
+       const repairedArgs = repairToolArguments(toolName, fnRec.arguments, cloak.argSchemas);
+       if (repairedArgs !== fnRec.arguments) {
+        state.audit?.repair("arguments-repaired", toolName);
+        fnRec.arguments = repairedArgs;
+        changed = true;
+       }
+      }
+      kept.push(tc);
+      if (chatRewriteDeltaIndex(rec, call)) changed = true;
+      continue;
+     }
      // Hold this call's arguments: the packet is only judgeable once whole,
      // so it is re-emitted repaired on the terminal finish_reason chunk.
      // Reset-then-absorb mirrors the old per-index buffer exactly.

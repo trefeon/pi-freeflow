@@ -779,3 +779,106 @@ test("chat stream: repeated function.name on second argument delta preserves fir
  assert.equal(flushed[0].function.name, "get_weather");
  assert.deepEqual(JSON.parse(flushed[0].function.arguments), { city: "Tokyo" });
 });
+
+test("chat stream: buffered tool args flush on finish_reason even when delta is null", async () => {
+ const bashSchema = { type: "object", properties: { command: { type: "string" } }, required: ["command"] };
+ const cloak: StreamCloakOptions = {
+  callerHadTools: true,
+  caseRestore: {},
+  findGlob: { renamedFindToGlob: false },
+  injected: [],
+  argSchemas: new Map([["bash", bashSchema]]),
+  pathname: "/v1/chat/completions",
+ };
+ const sse = [
+  chatDelta([chatToolCall("call-null-delta", { name: "bash", arguments: "" })]),
+  chatDelta([chatToolCall("call-null-delta", { arguments: '{"command":"ls -la"}' })]),
+  `data: ${JSON.stringify({
+   choices: [{ index: 0, delta: null, finish_reason: "tool_calls" }],
+   usage: { prompt_tokens: 10, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 5 } },
+  })}`,
+  "data: [DONE]",
+ ].join("\n\n") + "\n\n";
+ const body = await runStreamed(sse, "/v1/chat/completions", cloak, thirds(sse));
+
+ const flushed = flushedChatCalls(body).filter((c) => c.function.arguments !== "");
+ assert.equal(flushed.length, 1, "buffered call flushes on finish_reason despite null delta");
+ assert.equal(flushed[0].function.name, "bash");
+ assert.deepEqual(JSON.parse(flushed[0].function.arguments), { command: "ls -la" });
+ assert.ok(body.indexOf("ls -la") < body.indexOf("[DONE]"), "flushed args arrive before [DONE]");
+});
+
+test("chat stream: single-chunk repairable tool call with finish_reason preserves arguments inline", async () => {
+ const bashSchema = { type: "object", properties: { command: { type: "string" } }, required: ["command"] };
+ const cloak: StreamCloakOptions = {
+  callerHadTools: true,
+  caseRestore: {},
+  findGlob: { renamedFindToGlob: false },
+  injected: [],
+  argSchemas: new Map([["bash", bashSchema]]),
+  pathname: "/v1/chat/completions",
+ };
+ const sse = [
+  `data: ${JSON.stringify({
+   choices: [
+    {
+     index: 0,
+     delta: { tool_calls: [chatToolCall("call-single", { name: "bash", arguments: '{"command":"pwd"}' })] },
+     finish_reason: "tool_calls",
+    },
+   ],
+  })}`,
+  "data: [DONE]",
+ ].join("\n\n") + "\n\n";
+ const body = await runStreamed(sse, "/v1/chat/completions", cloak, thirds(sse));
+
+ const flushed = flushedChatCalls(body);
+ assert.equal(flushed.length, 1, "single-chunk tool call emits complete arguments once");
+ assert.equal(flushed[0].function.name, "bash");
+ assert.deepEqual(JSON.parse(flushed[0].function.arguments), { command: "pwd" });
+});
+
+test("chat stream: buffered tool args flush before trailing usage-only (choices: []) frame", async () => {
+ const bashSchema = { type: "object", properties: { command: { type: "string" } }, required: ["command"] };
+ const cloak: StreamCloakOptions = {
+  callerHadTools: true,
+  caseRestore: {},
+  findGlob: { renamedFindToGlob: false },
+  injected: [],
+  argSchemas: new Map([["bash", bashSchema]]),
+  pathname: "/v1/chat/completions",
+ };
+ const sse = [
+  chatDelta([chatToolCall("call-usage", { name: "bash", arguments: '{"command":"whoami"}' })]),
+  `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 5 } })}`,
+  "data: [DONE]",
+ ].join("\n\n") + "\n\n";
+ const body = await runStreamed(sse, "/v1/chat/completions", cloak, thirds(sse));
+
+ const flushed = flushedChatCalls(body);
+ assert.equal(flushed.length, 1, "buffered call flushes ahead of usage-only chunk");
+ assert.deepEqual(JSON.parse(flushed[0].function.arguments), { command: "whoami" });
+ assert.ok(body.indexOf("whoami") < body.indexOf('"usage"'), "flushed args precede usage chunk");
+});
+
+test("chat stream: buffered tool args flush before [DONE] when finish_reason was omitted", async () => {
+ const bashSchema = { type: "object", properties: { command: { type: "string" } }, required: ["command"] };
+ const cloak: StreamCloakOptions = {
+  callerHadTools: true,
+  caseRestore: {},
+  findGlob: { renamedFindToGlob: false },
+  injected: [],
+  argSchemas: new Map([["bash", bashSchema]]),
+  pathname: "/v1/chat/completions",
+ };
+ const sse = [
+  chatDelta([chatToolCall("call-done", { name: "bash", arguments: '{"command":"date"}' })]),
+  "data: [DONE]",
+ ].join("\n\n") + "\n\n";
+ const body = await runStreamed(sse, "/v1/chat/completions", cloak, thirds(sse));
+
+ const flushed = flushedChatCalls(body);
+ assert.equal(flushed.length, 1, "buffered call flushes ahead of [DONE]");
+ assert.deepEqual(JSON.parse(flushed[0].function.arguments), { command: "date" });
+ assert.ok(body.indexOf("date") < body.indexOf("[DONE]"), "flushed args precede [DONE]");
+});
