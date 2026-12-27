@@ -5,20 +5,22 @@
  * normalizes cache keys, Responses bodies, and OpenAI-compat usage options.
  */
 
+import path from "node:path";
 import {
  clampedEffortFor,
  enforceAutoToolChoice,
  sanitizeReplayItemNames,
  stripCommentaryPhase,
 } from "./fingerprint-tools.ts";
+import { OPENCODE_CWD_ENV } from "./opencode-identity.ts";
 
 /** Complete `<env>` … `</env>` pair; non-greedy so two blocks stay two matches. */
 export const ENV_PAIR_RE = /<env>[\s\S]*?<\/env>/g;
 /** A tag whose partner is missing or was stripped: it can shadow the real pair. */
 export const ENV_TAG_RE = /<\/?env>/g;
-/** The gate's load-bearing key. Any value passes; a different key does not. */
+/** The gate's load-bearing key; a block with any other key is refused. */
 export const WORKING_DIRECTORY_RE = /Working directory:[ \t]*([^\n<]*)/;
-/** The gate reads the key, not a usable path: this block is a fingerprint. */
+/** Last-resort value when no real working directory can be resolved; some CLI gates reject it. */
 export const FALLBACK_WORKING_DIRECTORY = "(current project)";
 /** Multiple newlines (3 or more) normalized to double newlines. */
 const MULTI_NEWLINE_RE = /\n{3,}/g;
@@ -177,8 +179,7 @@ export function statedWorkingDirectory(segments: SystemText[]): string | null {
  * Build the env block aligned with opencode v2.5.1 (packages/core/src/
  * instructions/builtins.ts + live CLI capture): Working directory, Workspace
  * root folder, Is directory a git repo, Platform, Today's date.
- * The directory values fall back to the fingerprint constant when the caller
- * stated nothing — the gate reads the keys, not usable paths.
+ * The directory values come from the caller or liveWorkingDirectory().
  */
 export function buildLiveEnvBlock(workingDirectory: string): string {
  const today = new Date().toISOString().slice(0, 10);
@@ -191,6 +192,25 @@ export function buildLiveEnvBlock(workingDirectory: string): string {
   `  Today's date: ${today}`,
   "</env>",
  ].join("\n");
+}
+
+/**
+ * Working directory for an injected `<env>` block when the caller did not state
+ * one. OpenCode Zen's free-tier gate rejects the `(current project)` placeholder
+ * with a bare `429 FreeUsageLimitError` for some CLI versions (observed with
+ * User-Agent `opencode/latest/2.6.7/cli`) even when the rest of the fingerprint
+ * is valid; a real absolute path passes on the same machine and minute. Prefer
+ * the operator override, then the daemon's working directory, and fall back to
+ * the placeholder only when no path can be resolved.
+ */
+export function liveWorkingDirectory(): string {
+ const fromEnv = process.env[OPENCODE_CWD_ENV]?.trim();
+ if (fromEnv) return path.resolve(fromEnv);
+ try {
+  const cwd = process.cwd();
+  if (cwd.length > 0) return path.resolve(cwd);
+ } catch { }
+ return FALLBACK_WORKING_DIRECTORY;
 }
 
 /**
@@ -211,8 +231,10 @@ export function buildLiveEnvBlock(workingDirectory: string): string {
  *   merely append one.
  * - `Working directory:` is load-bearing. A plausible-looking block carrying
  *   `Platform:` or `Shell:` instead is refused; a block carrying only
- *   `Working directory:` is accepted. So an existing block without the key is
- *   replaced rather than kept and duplicated.
+ *   `Working directory:` is accepted, so an existing block without the key is
+ *   replaced rather than kept and duplicated. Some CLI versions also refuse the
+ *   `(current project)` placeholder in that key, so an injected block uses a real
+ *   path when one is available.
  *
  * A host block that already satisfies both rides through byte-for-byte: the
  * host knows its environment, this module does not. Anything else is folded
@@ -236,7 +258,7 @@ export function ensureEnvBlock(body: Record<string, unknown>, pathname: string):
  if (carrying !== undefined) return;
  const last = segments[segments.length - 1];
  const text = last.read();
- last.write(`${text ? `${text}\n\n` : ""}${buildLiveEnvBlock(statedWorkingDirectory(segments) ?? FALLBACK_WORKING_DIRECTORY)}`);
+ last.write(`${text ? `${text}\n\n` : ""}${buildLiveEnvBlock(statedWorkingDirectory(segments) ?? liveWorkingDirectory())}`);
 }
 
 /**

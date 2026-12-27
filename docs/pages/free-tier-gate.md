@@ -178,8 +178,12 @@ Two details decide whether a block works:
 - **Only the first pair is read.** A stale, partial or duplicated copy above the
   real block shadows it, and the request is refused even though the real block
   is complete and correct. Exactly one pair must be present.
-- **`Working directory:` is load-bearing.** Any value passes, but a
-  plausible-looking block keyed `Platform:` or `Shell:` is refused.
+- **`Working directory:` is load-bearing.** A plausible-looking block keyed
+  `Platform:` or `Shell:` is refused. The value is not always free-form:
+  measured 2026-12-26 with `User-Agent: opencode/latest/2.6.7/cli`, the
+  `(current project)` placeholder itself answers `429 FreeUsageLimitError`,
+  while a real absolute path passes on the same machine and minute; `2.6.5`,
+  `2.6.6`, `2.6.8`, and `2.7.0` accepted the placeholder.
 
 pi-freeflow repairs this on the outgoing request for every Zen wire shape —
 chat `messages[]`, Responses `instructions` (including array-content
@@ -187,7 +191,10 @@ system/developer items), the Anthropic `system` field. A host block that
 already satisfies both rules rides through untouched; anything else is folded
 into exactly one live-shaped 5-line block (`Working directory:`,
 `Workspace root folder:`, `Is directory a git repo:`, `Platform:`, `Today's date:`) appended to the
-last system prompt. The Kilo, Cline and OVHcloud lanes are not touched.
+last system prompt. When the host states no working directory, the injected
+block uses the `PI_FREEFLOW_OPENCODE_CWD` override when set, otherwise the
+proxy's working directory, and keeps `(current project)` only as a last resort.
+The Kilo, Cline and OVHcloud lanes are not touched.
 
 Measured 2026-11-10: a second, independent body-side trigger is the declared
 tool list. A request that names both OMP experimental context tools
