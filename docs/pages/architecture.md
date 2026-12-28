@@ -163,7 +163,7 @@ Runtime knobs, all read in `src/config.ts`. "Unset" means the default applies.
 | `PI_FREEFLOW_OPENCODE_VERSION_CACHE` | beside the update cache | Override the UA-probe cache file location. |
 | `PI_FREEFLOW_OPENCODE_UA_V2` | unset | Customize the `channel/client` pair in the v2 `opencode/<channel>/<version>/<client>` UA (`1` uses `latest/cli`, which is already the default for 2.x+). |
 | `PI_FREEFLOW_OPENCODE_PROJECT` | `global` | Project header value. `cwd` hashes a working directory into a stable digest; `global` forces the global value. Any other value (including unset) keeps the legacy behavior: a threaded working directory hashes, otherwise `global` — the proxy never threads one, so the wire default stays `global`. |
-| `PI_FREEFLOW_OPENCODE_CWD` | unset | Working directory used for the project digest, and only when `PI_FREEFLOW_OPENCODE_PROJECT=cwd`. |
+| `PI_FREEFLOW_OPENCODE_CWD` | unset | Working directory for the injected `<env>` block and, when `PI_FREEFLOW_OPENCODE_PROJECT=cwd`, for the project digest. A value with a line break, `<`, or `>` is ignored for the `<env>` block. |
 | `PI_FREEFLOW_OPENCODE_EXTRA_HEADERS` | unset | Comma-separated caller headers to forward in addition to the built-in allowlist. Credentials, cookies, and hop-by-hop headers are always refused. |
 | `PI_FREEFLOW_ZEN_EMPTY_TOOLS` | unset | When `1`, tool-less Zen turns are sent with zero tools instead of the injected client roster. |
 | `PI_FREEFLOW_ZEN_KILO_FAILOVER` | unset | When `1`, a refused Zen turn silently fails over to a healthy Kilo model. |
