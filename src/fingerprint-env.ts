@@ -24,6 +24,8 @@ export const WORKING_DIRECTORY_RE = /Working directory:[ \t]*([^\n<]*)/;
 export const FALLBACK_WORKING_DIRECTORY = "(current project)";
 /** Multiple newlines (3 or more) normalized to double newlines. */
 const MULTI_NEWLINE_RE = /\n{3,}/g;
+/** Characters that could forge a line in, or close, an injected `<env>` block. */
+const UNSAFE_WORKING_DIRECTORY_RE = /[\r\n\0<>]/;
 
 /** One mutable piece of system-prompt text: the only place a block can live. */
 export type SystemText = { read(): string; write(text: string): void };
@@ -201,16 +203,25 @@ export function buildLiveEnvBlock(workingDirectory: string): string {
  * User-Agent `opencode/latest/2.6.7/cli`) even when the rest of the fingerprint
  * is valid; a real absolute path passes on the same machine and minute. Prefer
  * the operator override, then the daemon's working directory, and fall back to
- * the placeholder only when no path can be resolved.
+ * the placeholder only when no path can be resolved. A path carrying CR, LF,
+ * NUL, `<` or `>` is skipped: written into the block it could add lines or end
+ * the block early.
  */
 export function liveWorkingDirectory(): string {
  const fromEnv = process.env[OPENCODE_CWD_ENV]?.trim();
- if (fromEnv) return path.resolve(fromEnv);
+ const override = fromEnv ? safeWorkingDirectory(fromEnv) : null;
+ if (override) return override;
  try {
-  const cwd = process.cwd();
-  if (cwd.length > 0) return path.resolve(cwd);
+  const cwd = safeWorkingDirectory(process.cwd());
+  if (cwd) return cwd;
  } catch { }
  return FALLBACK_WORKING_DIRECTORY;
+}
+
+/** `dir` resolved to an absolute path, or null when it cannot sit inside an `<env>` line. */
+function safeWorkingDirectory(dir: string): string | null {
+ const resolved = path.resolve(dir);
+ return UNSAFE_WORKING_DIRECTORY_RE.test(resolved) ? null : resolved;
 }
 
 /**
