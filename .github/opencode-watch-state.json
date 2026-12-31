@@ -3,10 +3,11 @@
   "fileShas": {
     "identifier.ts": "8f9010de61c04f2344beb74ada30e17fdba0824a7cfa912e9e597a8de6b28aac",
     "session-id.ts": "cb946d9746d1a83ded98d673c68f1cd27e967035a0708fcd10fa764e61976571",
-    "zen.mdx": "ac27c78db7e0ba16aed2f3246e4acb8636f8277bc4f117e174b286a67f18ec0f"
+    "zen.mdx": "54afc887e2ae078417f082730c51157a23503f6ff4f1712ab1ecaae422e5b56d"
   },
   "freeModels": [
     "big-pickle",
+    "crux-alpha-free",
     "deepseek-v4.1-flash-free",
     "flint-v1.1-free",
     "hy4-flash-free",
@@ -17,5 +18,5 @@
     "nemotron-3.5-lightning-free",
     "nemotron-3.5-super-vl-free"
   ],
-  "lastChecked": "2026-12-29T12:10:36.501Z"
+  "lastChecked": "2026-12-31T12:01:10.887Z"
 }
